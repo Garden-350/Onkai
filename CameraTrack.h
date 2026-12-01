@@ -19,6 +19,10 @@ struct CameraKey
 	bool hasCustom = false;	//presetの代わりに位置を直接決めるか（エディターにcustomがあるよ）
 	DirectX::SimpleMath::Vector3 eye;	//custom時のカメラの位置
 	DirectX::SimpleMath::Vector3 target;//custom時の見る先
+
+	bool hasTime = false;	//エディターの新しい形（秒）で書いてあるか
+	float startTime = 0.0f;	//動き始める秒
+	float endTime = 0.0f;	//着く秒
 };
 
 namespace CameraPresets
@@ -32,6 +36,7 @@ namespace CameraPresets
 		//判定円の真ん中が (0, -480, -210) の時に合わせた値
 		static const Preset kPresets[] =
 		{
+			{ "top",     Vector3(0.0f,  150.0f, -2000.0f), Vector3(0.0f,  150.0f,   0.0f) },	//上から降ってくる（全レーンが自動で上からになる）
 			{ "front",   Vector3(   0.0f,  150.0f, -2000.0f), Vector3(  0.0f,  150.0f,   0.0f) },	//真正面（横・上から来るレーン用）
 			{ "low",     Vector3(   0.0f,  250.0f, -1250.0f), Vector3(  0.0f, -430.0f, 450.0f) },	//低い所から　奥が遠くまで見える
 			{ "far",     Vector3(   0.0f,  850.0f, -1350.0f), Vector3(  0.0f, -480.0f, 350.0f) },	//少し引いた

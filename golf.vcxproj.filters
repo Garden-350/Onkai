@@ -367,6 +367,15 @@
     <ClCompile Include="Gimmick.cpp">
       <Filter>ソースファイル\Gimmick</Filter>
     </ClCompile>
+    <ClCompile Include="ShadowMap.cpp">
+      <Filter>ソースファイル\TitlePBR</Filter>
+    </ClCompile>
+    <ClCompile Include="SkyDome.cpp">
+      <Filter>ソースファイル\TitlePBR</Filter>
+    </ClCompile>
+    <ClCompile Include="Kosenjou.cpp">
+      <Filter>ソースファイル\TitlePBR</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ChartObject.h">
@@ -684,6 +693,18 @@
     </ClInclude>
     <ClInclude Include="Gimmick.h">
       <Filter>ヘッダーファイル\Gimmick</Filter>
+    </ClInclude>
+    <ClInclude Include="ShadowMap.h">
+      <Filter>ヘッダーファイル\TitlePBR</Filter>
+    </ClInclude>
+    <ClInclude Include="SkyDome.h">
+      <Filter>ヘッダーファイル\TitlePBR</Filter>
+    </ClInclude>
+    <ClInclude Include="Kosenjou.h">
+      <Filter>ヘッダーファイル\TitlePBR</Filter>
+    </ClInclude>
+    <ClInclude Include="ProcMesh.h">
+      <Filter>ヘッダーファイル\TitlePBR</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

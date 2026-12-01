@@ -371,6 +371,12 @@ void Renderer::SetMaterial(MATERIAL Material)
 		0, NULL, &Material, 0, 0);
 }
 
+void Renderer::BindMaterialBuffer()
+{
+	m_pDeviceContext->VSSetConstantBuffers(4, 1, &m_MaterialBuffer);
+	m_pDeviceContext->PSSetConstantBuffers(4, 1, &m_MaterialBuffer);
+}
+
 //--------------------------------------------------------------------------------------
 //UVî•ñ‚ğİ’è
 //-------------------------------------------------------------------------------------

@@ -462,6 +462,7 @@ bool ChartObject::LoadChart(const std::string& name)
 	m_Tracks = result.tracks;
 	m_CameraKeys = result.cameraKeys;
 	m_Offset = result.offset;
+	LinkTopCameraToTracks(result.bpm, result.beatsPerBar);	//カメラ「上から」の間は、レーンを上からに（判定円・ノーツの向きを決める前に）
 
 	//演出（速さなど）を読む。速さの表は最後のノーツ＋30秒まで作る
 	{
@@ -590,7 +591,7 @@ void ChartObject::DrawLaneGuideLines(Camera* cam)
 
 		float st = note.GetSpawnTime();
 		float et = note.IsLong() ? note.arrivalTime : note.time;
-		if (!Gimmick::InView(st, et, m_MusicTime)) continue;
+	if (!IsNoteVisible(note)) continue;
 
 		Vector3 color = GetLaneColor(note.lane);
 
@@ -659,8 +660,8 @@ CameraPose ChartObject::GetCameraPose(const CameraPose& defaultPose) const
 	CameraPose cur = defaultPose;	//最初の区切りより前は今のカメラ
 	for (const auto& k : m_CameraKeys)
 	{
-		float endT = m_Offset + (k.fromMeasure - 1) * bar;	//この小節の頭で動き終わる
-		float startT = endT - k.blendBeats * beat;	//ここから動き始める
+		float endT = k.hasTime ? k.endTime : m_Offset + (k.fromMeasure - 1) * bar;
+		float startT = k.hasTime ? k.startTime : endT - k.blendBeats * beat;
 		CameraPose next = k.hasCustom ? CameraPose{ k.eye, k.target } : poseOf(k.preset);
 
 		if (m_MusicTime >= endT) { cur = next; continue; }	//動き終わったなら次に
@@ -679,9 +680,6 @@ CameraPose ChartObject::GetCameraPose(const CameraPose& defaultPose) const
 
 //移動するロング　tau秒に判定ラインへ届く部分が今どこにあるか
 DirectX::SimpleMath::Vector3 ChartObject::LongPointAt(const ChartNote& n, float tau) const
-
-
-
 {
 	constexpr float kTurnBlend = 0.06f;	//曲がりにかける秒数
 	Vector3 p = m_JudgeCircles[n.lane].GetPosition(tau);
@@ -698,7 +696,7 @@ DirectX::SimpleMath::Vector3 ChartObject::LongPointAt(const ChartNote& n, float 
 	}
 	float hs = Game::GetInstance()->GetHighSpeed();
 	//届くのが先ほど奥。速さの演出があれば「進んだ量」の差で（逆走だとマイナス＝判定円より手前）
-	float z = (Gimmick::Scroll(tau) - Gimmick::Scroll(m_MusicTime)) / m_HighwayApproach * m_HighwayDepth * hs;
+	float z = (Gimmick::Scroll(n.lane, tau) - Gimmick::Scroll(n.lane, m_MusicTime)) / m_HighwayApproach * m_HighwayDepth * hs;
 	return DirectX::SimpleMath::Vector3(p.x, p.y, p.z + z);
 }
 
@@ -727,7 +725,8 @@ void ChartObject::DrawHighwayLongNotes(Camera* cam)
 		//手前から奥へ点を並べる
 		//見えるのは「距離 frac が -kBelowLimit〜1」の所だけ（速さの演出で途中が見えなくなることもあるので、切れたらそこで 1 本描く）
 		//見えるかどうかは Gimmick::PointVisible（タップと同じ決まり）
-		const float nowScroll = Gimmick::Scroll(m_MusicTime);
+		const float nowScroll = Gimmick::Scroll(note.lane, m_MusicTime);
+		const bool continuesBeyond = !Gimmick::PointVisible(note.lane, note.time, m_MusicTime, m_HighwayApproach);
 		auto flush = [&]()
 			{
 				if (m_LongPoints.size() >= 2)
@@ -741,8 +740,8 @@ void ChartObject::DrawHighwayLongNotes(Camera* cam)
 		for (float t = from;; t += kStep)
 		{
 			float tt = std::min(t, to);
-			float frac = (Gimmick::Scroll(tt) - nowScroll) / m_HighwayApproach;	//0=判定円 1=奥の端
-			if (!Gimmick::PointVisible(tt, m_MusicTime, m_HighwayApproach))
+			float frac = (Gimmick::Scroll(note.lane, tt) - nowScroll) / m_HighwayApproach;	//0=判定円 1=奥の端
+			if (!Gimmick::PointVisible(note.lane, tt, m_MusicTime, m_HighwayApproach))
 			{
 				flush();	//見えない所：ここで帯を切る
 			}
@@ -752,7 +751,7 @@ void ChartObject::DrawHighwayLongNotes(Camera* cam)
 				p.pos = LongPointAt(note, tt) + Vector3(0.0f, 4.0f, 0.0f);	//床から少し浮かせる
 				Vector3 c = missedLook ? Vector3(0.4f, 0.4f, 0.4f) : GetLaneColor(note.LaneAt(tt));
 				//奥の端と、判定円より手前の端は薄くする（ふわっと出てくるように）
-				float fade = std::clamp((1.0f - frac) / 0.15f, 0.0f, 1.0f);
+				float fade = continuesBeyond ? std::clamp((1.0f - frac) / 0.15f, 0.0f, 1.0f) : 1.0f;
 				if (frac < 0.0f) fade = std::min(fade, std::clamp((frac + Gimmick::kBelowLimit) / 0.15f, 0.0f, 1.0f));
 				p.color = Color(c.x, c.y, c.z, fade);
 				m_LongPoints.push_back(p);
@@ -768,9 +767,12 @@ void ChartObject::DrawSpawnMagicCircle(Camera* cam, const ChartNote& note)
 {
 	float st = note.GetSpawnTime();
 	float et = note.IsLong() ? note.arrivalTime : note.time;	//判定・到達時刻で描画終了
-	if (!Gimmick::InView(st, et, m_MusicTime)) return;	//速さの演出も考えて、見えている間だけ
 
-	float progress = std::clamp(Gimmick::Progress(st, et, m_MusicTime), 0.0f, 1.0f);
+	bool riseVisible = false;
+	if (!note.IsLong() && Gimmick::RiseView(note.lane, note.time, m_MusicTime, riseVisible)) return;	//下から戻るのノーツは奥から来ないので出さない
+	if (!Gimmick::InView(note.lane, st, et, m_MusicTime)) return;	//速さの演出も考えて、見えている間だけ
+
+	float progress = std::clamp(Gimmick::Progress(note.lane, st, et, m_MusicTime), 0.0f, 1.0f);
 
 	Vector3 pos = note.spawnPos;	//出現地点に固定
 
@@ -779,6 +781,19 @@ void ChartObject::DrawSpawnMagicCircle(Camera* cam, const ChartNote& note)
 
 	m_MagicCircleQuad.Draw(pos, 200.0f, progress, glowColor, tintColor);
 }
+
+bool ChartObject::IsNoteVisible(const ChartNote& note) const
+{
+	float st = note.GetSpawnTime();
+	float et = note.IsLong() ? note.arrivalTime : note.time;
+	if (!note.IsLong() && !note.IsFlick())	//下から戻るはタップ（とタップの形で描く種類）だけ
+	{
+		bool visible = false;
+		if (Gimmick::RiseView(note.lane, note.time, m_MusicTime, visible)) return visible;
+	}
+	return Gimmick::InView(note.lane, st, et, m_MusicTime);
+}
+
 
 bool ChartObject::IsHoldingLong(const ChartNote& n) const
 {
@@ -1132,7 +1147,7 @@ void ChartObject::Update()
 		if (note.judged) continue;
 
 		float st = note.GetSpawnTime();
-		if (!Gimmick::InView(st, note.time, m_MusicTime)) continue;
+		if (!IsNoteVisible(note)) continue;
 
 		m_TapAuraTimer[note.lane] += deltaTime;
 		if (m_TapAuraTimer[note.lane] >= kTapAuraInterval)
@@ -1466,6 +1481,62 @@ void ChartObject::SetupEnemyEvents()
 			m_ScreenEffects.TriggerFlash(0.2f);
 			sound.Play(SOUND_MIRROR_BREAK_SMALL);
 		});
+}
+
+//カメラを「上から（top）」にした間は、全部のレーンを上から降らせる（tracks を自動で足す）
+//  上からのカメラに着いた小節から、次のカメラが動き始めた小節まで
+//  譜面に tracks を自分で書いてある小節は、そちらを優先する（同じ小節には足さない）
+void ChartObject::LinkTopCameraToTracks(float bpm, int beatsPerBar)
+{
+	const float beat = (bpm > 0.0f) ? 60.0f / bpm : 0.5f;	//1拍の秒数
+	const float bar = beat * (float)beatsPerBar;			//1小節の秒数
+
+	//t 秒より後で最初に始まる小節（ちょうど小節の頭なら、その小節）
+	auto measureFrom = [&](float t) { return (int)std::ceil((t - m_Offset) / bar - 0.001f) + 1; };
+
+	//カメラの区切りの「動き始め」と「着く」秒（GetCameraPose と同じ数え方）
+	auto endOf = [&](const CameraKey& k) { return k.hasTime ? k.endTime : m_Offset + (k.fromMeasure - 1) * bar; };
+	auto startOf = [&](const CameraKey& k) { return k.hasTime ? k.startTime : endOf(k) - k.blendBeats * beat; };
+
+	//全レーンに「measure 小節目から dir」を足す
+	auto addSection = [&](int measure, LaneDir dir)
+		{
+			for (auto& track : m_Tracks)
+			{
+				bool written = false;
+				for (const auto& s : track.sections)
+					if (s.fromMeasure == measure) written = true;	//自分で書いた所はそのまま
+				if (written) continue;
+
+				TrackSection sec;
+				sec.fromMeasure = measure;
+				sec.dir = dir;
+				track.sections.push_back(sec);
+			}
+		};
+
+	//t 秒が入っている小節
+	auto measureAt = [&](float t) { return (int)std::floor((t - m_Offset) / bar) + 1; };
+
+	for (size_t i = 0; i < m_CameraKeys.size(); i++)
+	{
+		if (m_CameraKeys[i].preset != "top") continue;
+		//上からのカメラが「動き始めた小節」から、上から降らせる
+		addSection(std::max(1, measureAt(startOf(m_CameraKeys[i]))), LaneDir::Top);
+
+		//次の「上から」以外のカメラが「着いた次の小節」から、奥からに戻す
+		for (size_t j = i + 1; j < m_CameraKeys.size(); j++)
+		{
+			if (m_CameraKeys[j].preset == "top") continue;
+			addSection(std::max(1, measureFrom(endOf(m_CameraKeys[j]))), LaneDir::Back);
+			break;
+		}
+	}
+
+	//SectionAt は小節の小さい順に並んでいる前提なので、並べ直す
+	for (auto& track : m_Tracks)
+		std::sort(track.sections.begin(), track.sections.end(),
+			[](const TrackSection& a, const TrackSection& b) { return a.fromMeasure < b.fromMeasure; });
 }
 
 void ChartObject::ApplyLaneDirections(float bpm, int beatsPerBar)
@@ -1872,7 +1943,7 @@ void ChartObject::Draw(Camera* cam)
 
 			float st = note.GetSpawnTime();
 			float et = note.IsLong() ? note.arrivalTime : note.time;
-			if (!Gimmick::InView(st, et, m_MusicTime)) continue;
+		if (!IsNoteVisible(note)) continue;
 
 			ringNotes.push_back(&note);
 		}
@@ -1892,7 +1963,7 @@ void ChartObject::Draw(Camera* cam)
 			const ChartNote& note = *notePtr;
 			float st = note.GetSpawnTime();
 			float et = note.IsLong() ? note.arrivalTime : note.time;
-			float t = std::clamp(Gimmick::Progress(st, et, m_MusicTime), 0.0f, 1.0f);	//速さの演出も考えた進み具合
+			float t = std::clamp(Gimmick::Progress(note.lane, st, et, m_MusicTime), 0.0f, 1.0f);	//速さの演出も考えた進み具合
 
 			Vector3 pos = note.judgePos;	// 終着点(判定位置)に固定
 
@@ -1933,7 +2004,7 @@ void ChartObject::Draw(Camera* cam)
 			if (note.judged) return false;
 			float st = note.GetSpawnTime();
 			float et = note.time;
-			if (!Gimmick::InView(st, et, m_MusicTime)) return false;	// 表示範囲外（速さの演出も考える）
+			if (!IsNoteVisible(note)) return false;	// 表示範囲外（速さの演出も考える）
 
 			Vector3 c = note.chargeShot ? Vector3(1.0f, 0.8f, 0.25f) : GetLaneColor(note.lane);
 			out.pos = NotePath::EvaluateNotePosition(note, m_MusicTime);	// Long ではない方
@@ -2059,9 +2130,9 @@ void ChartObject::Draw(Camera* cam)
 		float st = note.GetSpawnTime();
 		// LONGは先端が到達するarrivalTimeを終点とする。TAPは通常のtime
 		float et = note.IsLong() ? note.arrivalTime : note.time;
-		if (!Gimmick::InView(st, et, m_MusicTime)) continue;
+	if (!IsNoteVisible(note)) continue;
 
-		float t = std::clamp(Gimmick::Progress(st, et, m_MusicTime), 0.0f, 1.0f);
+		float t = std::clamp(Gimmick::Progress(note.lane, st, et, m_MusicTime), 0.0f, 1.0f);
 
 		Vector3 pos = note.IsLong()
 			? NotePath::EvaluateLongNotePosition(note, m_MusicTime)

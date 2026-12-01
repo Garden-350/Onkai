@@ -160,15 +160,18 @@ void JudgeLineGuide::Draw(Camera* cam, const Frame& f)
 	//拍の線
 	if (hasBeat && f.approachSeconds > 0.01f)
 	{
-		//速さの演出があると、遠くの拍まで見えたり（速い）、近くしか見えなかったり（遅い）するので広めに見る
-		const float nowScroll = Gimmick::Scroll(f.musicTime);
+		//レーンごとの「今の進んだ量」と「下から戻るの倍率」は、先に 1 回だけ出しておく
+		float nowScroll[kLaneCount];
+		for (int i = 0; i < n; i++)
+		{
+			nowScroll[i] = Gimmick::Scroll(i, f.musicTime);
+		}
 		long long k0 = (long long)ceilf(f.musicTime / secPerBeat);
 		long long k1 = k0 + 64;	//念のための上限
 
 		for (long long k = k0; k <= k1; k++)
 		{
-			float s = (Gimmick::Scroll((float)k * secPerBeat) - nowScroll) / f.approachSeconds;	// 0=判定ライン, 1=奥の端, マイナス=判定ラインより手前（逆走）
-			if (s < -Gimmick::kBelowLimit || s > 1.0f) continue;
+			const float beatTime = (float)k * secPerBeat;
 
 			bool isBar = false;
 			if (f.beatsPerBar > 0)
@@ -177,57 +180,28 @@ void JudgeLineGuide::Draw(Camera* cam, const Frame& f)
 				if (m < 0) m += f.beatsPerBar;
 				isBar = (m == 0);
 			}
+			const float width = isBar ? m_BarLineWidth : m_BeatLineWidth;
 
-			float fade = (1.0f - SmoothStep(0.7f, 1.0f, s)) * (0.4f + 0.6f * (1.0f - s));	//奥はうっすら、近いほどはっきり
-			if (s < 0.0f) fade = SmoothStep(-Gimmick::kBelowLimit, 0.0f, s);	//判定ラインより手前は、手前ほど薄く
-			float intensity = (isBar ? m_BarLineIntensity : m_BeatLineIntensity) * fade;
-			if (intensity <= 0.001f) continue;
-			float width = isBar ? m_BarLineWidth : m_BeatLineWidth;
+			//レーンごとに、そのレーンの幅だけの短い線を描く（隣と同じ速さなら、つながって 1 本に見える）
+			for (int i = 0; i < n; i++)
+			{
+				float s = (Gimmick::Scroll(i, beatTime) - nowScroll[i]) / f.approachSeconds;	// 0=判定ライン, 1=奥の端, マイナス=判定ラインより手前
+				if (s > 1.0f) continue;
+				if (s < -Gimmick::kBelowLimit || s > 1.0f) continue;
 
-			Vector3 pts[kLaneCount];
-			for (int i = 0; i < n; i++) pts[i] = f.judgePos[i] + f.trackOffset[i] * s;
+				float fade = (1.0f - SmoothStep(0.7f, 1.0f, s)) * (0.4f + 0.6f * (1.0f - s));	//奥はふわっと、近いほどはっきり
+				if (s < 0.0f) fade = SmoothStep(-Gimmick::kBelowLimit, 0.0f, s);	//判定ラインより手前は、手前ほど薄く
+				float intensity = (isBar ? m_BarLineIntensity : m_BeatLineIntensity) * fade;
+				if (intensity <= 0.001f) continue;
 
-			GuideParams p = {};
-			p.color = Vector4(kBeatLineColor.x, kBeatLineColor.y, kBeatLineColor.z, intensity);
-			p.mode = 0.0f;
-			drawRuns(pts, width, p);
+				Vector3 center = f.judgePos[i] + f.trackOffset[i] * s;	//このレーンの、この拍の位置
+				Vector3 half = latelar[i] * (spacing[i] * 0.5f);		//レーンの幅の半分（隣のレーンとの真ん中まで）
+
+				GuideParams p = {};
+				p.color = Vector4(kBeatLineColor.x, kBeatLineColor.y, kBeatLineColor.z, intensity);
+				p.mode = 0.0f;
+				DrawRibbon(center - half, center + half, width, camPos, p);
+			}
 		}
 	}
-
-	//ストライクライン（6つの判定円をつなぐ光ライン）
-	{
-		float pulse = hasBeat ? expf(-beatFrac * 6.0f) * m_StrikeBeatPulse : 0.0f;	// 拍の頭で少し明るく
-		float strength = m_StrikeIntensity + pulse;
-
-		GuideParams glowP = {};
-		glowP.color = Vector4(kStrikeColor.x, kStrikeColor.y, kStrikeColor.z, strength * 0.35f);
-		glowP.mode = 0.0f;
-		GuideParams coreP = glowP;
-		coreP.color.w = strength;
-
-		drawRuns(f.judgePos, m_StrikeGlowWidth, glowP);
-		drawRuns(f.judgePos, m_StrikeCoreWidth, coreP);
-
-	}
-
-	//判定円のバッド（押すと光）
-	for (int i = 0; i < n; i++)
-	{
-		Vector3 alongDir = f.trackOffset[i];
-		if (alongDir.LengthSquared() < 1.0f) alongDir = Vector3(0.0f, 0.3f, 1.0f);	// トラック情報が無いときの仮の向き
-		alongDir.Normalize();
-
-		float glow = Saturate(f.laneGlow[i]);
-		GuideParams p = {};
-		p.color = Vector4(f.laneColor[i].x, f.laneColor[i].y, f.laneColor[i].z,
-			m_PadIntensity + (m_PadPressIntensity - m_PadIntensity) * glow);
-		p.mode = 2.0f;
-		p.param1 = glow;
-		// トラックと同じ面に寝かせて置く（奥行きに合わせてつぶれて見える）
-		DrawBasis(f.judgePos[i], latelar[i] * m_PadSize, alongDir * m_PadSize, p);
-	}
-
-	Renderer::SetCullMode(CULL_BACK);
-	Renderer::SetDepthEnable(true);
-	Renderer::SetBlendState(BS_NONE);
 }

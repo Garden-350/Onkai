@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include "Object.h"
 #include "StaticMesh.h"
 #include "MeshRenderer.h"
@@ -20,18 +20,22 @@ public:
 	void Draw(Camera* cam) override;
 	void Uninit() override;
 
-	bool Load(const std::string& file, const std::string& texDir);	//AddObject ‚ÌŒã‚ÅŒÄ‚Ô
+	//å½¢ã ã‘æãï¼ˆã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ãƒ»è‰²ã¯ä»˜ã‘ãªã„ï¼‰ã€‚å¤æˆ¦å ´ã®å½±ã‚’æãæ™‚ã«ä½¿ã†
+	void DrawShape();
+
+	bool Load(const std::string& file, const std::string& texDir);	//AddObject ã®å¾Œã§å‘¼ã¶
 	bool SetTexture(const std::string& file);
 	bool SetMatcap(const std::string& file);
 
-	void SetSpinSpeed(const Vector3& radPerSec) { m_SpinSpeed = radPerSec; }	//©•ª‚Ì^‚ñ’†‚Å‰ñ‚é‘¬‚³
-	void SetOffset(const Vector3& offset) { m_Offset = offset; m_HasOffset = true; }	//ƒƒS‚Ì²‚©‚çŒ©‚½A‚±‚Ì•”•i‚Ì^‚ñ’†‚ÌˆÊ’u
+	void SetSpinSpeed(const Vector3& radPerSec) { m_SpinSpeed = radPerSec; }	//è‡ªåˆ†ã®çœŸã‚“ä¸­ã§å›ã‚‹é€Ÿã•
+	void SetOffset(const Vector3& offset) { m_Offset = offset; m_HasOffset = true; }	//ãƒ­ã‚´ã®è»¸ã‹ã‚‰è¦‹ãŸã€ã“ã®éƒ¨å“ã®çœŸã‚“ä¸­ã®ä½ç½®
 
-	static void SetLogoRotation(const Vector3& rad) { s_LogoRotation = rad; }	//ƒƒS‘S‘Ì‚ÌŒü‚«iy ‚ªc‚Ì²‚Ì‰ñ“]j
-	static void SetLogoPosition(const Vector3& pos) { s_LogoPosition = pos; }	//²‚ğ’u‚­êŠ
+	static void SetLogoRotation(const Vector3& rad) { s_LogoRotation = rad; }	//ãƒ­ã‚´å…¨ä½“ã®å‘ãï¼ˆy ãŒç¸¦ã®è»¸ã®å›è»¢ï¼‰
+	static void SetLogoPosition(const Vector3& pos) { s_LogoPosition = pos; }	//è»¸ã‚’ç½®ãå ´æ‰€
 	static void SetLogoScale(float scale) { s_LogoScale = scale; }
-	static void SetLogoAxis(const Vector3& axis) { s_LogoAxis = axis; }			//ƒ‚ƒfƒ‹‚ÌÀ•W‚ÅŒ©‚½A‰ñ‚·²‚ÌˆÊ’uiBlender ‚ÅŒ´“_‚É‡‚í‚¹‚½‚È‚ç 0 ‚Ì‚Ü‚Üj
+	static void SetLogoAxis(const Vector3& axis) { s_LogoAxis = axis; }			//ãƒ¢ãƒ‡ãƒ«ã®åº§æ¨™ã§è¦‹ãŸã€å›ã™è»¸ã®ä½ç½®ï¼ˆBlender ã§åŸç‚¹ã«åˆã‚ã›ãŸãªã‚‰ 0 ã®ã¾ã¾ï¼‰
 private:
+	Matrix WorldMatrix() const;	//ã“ã®éƒ¨å“ã®ãƒ¯ãƒ¼ãƒ«ãƒ‰è¡Œåˆ—ï¼ˆãƒ­ã‚´å…¨ä½“ã®å ´æ‰€ãƒ»å‘ããƒ»å¤§ãã• Ã— è‡ªåˆ†ã®å›è»¢ï¼‰
 	MeshRenderer m_MeshRenderer;
 	std::vector<SUBSET> m_Subsets;
 	std::vector<std::unique_ptr<Texture>> m_Textures;
@@ -39,10 +43,10 @@ private:
 	std::unique_ptr<Texture> m_OverrideTexture;
 	std::unique_ptr<Texture> m_Matcap;
 
-	Vector3 m_Pivot = Vector3(0.0f, 0.0f, 0.0f);		//‚±‚Ì•”•i‚Ì^‚ñ’†i’¸“_‚ğˆÍ‚Ş” ‚Ì^‚ñ’†B©“®‚Å‘ª‚éj
-	Vector3 m_Offset = Vector3(0.0f, 0.0f, 0.0f);		//ƒƒS‚Ì’†‚Å‚ÌA‚±‚Ì•”•i‚Ì^‚ñ’†‚ÌˆÊ’u
-	bool m_HasOffset = false;							//SetOffset ‚ÅŒˆ‚ß‚½‚©iŒˆ‚ß‚Ä‚¢‚È‚¯‚ê‚ÎA‘‚«o‚µ‚½ˆÊ’u‚Ì‚Ü‚Üj
-	Vector3 m_SpinSpeed = Vector3(0.0f, 0.0f, 0.0f);	//©•ª‚Ì^‚ñ’†‚Å‰ñ‚é‘¬‚³
+	Vector3 m_Pivot = Vector3(0.0f, 0.0f, 0.0f);		//ã“ã®éƒ¨å“ã®çœŸã‚“ä¸­ï¼ˆé ‚ç‚¹ã‚’å›²ã‚€ç®±ã®çœŸã‚“ä¸­ã€‚è‡ªå‹•ã§æ¸¬ã‚‹ï¼‰
+	Vector3 m_Offset = Vector3(0.0f, 0.0f, 0.0f);		//ãƒ­ã‚´ã®ä¸­ã§ã®ã€ã“ã®éƒ¨å“ã®çœŸã‚“ä¸­ã®ä½ç½®
+	bool m_HasOffset = false;							//SetOffset ã§æ±ºã‚ãŸã‹ï¼ˆæ±ºã‚ã¦ã„ãªã‘ã‚Œã°ã€æ›¸ãå‡ºã—ãŸä½ç½®ã®ã¾ã¾ï¼‰
+	Vector3 m_SpinSpeed = Vector3(0.0f, 0.0f, 0.0f);	//è‡ªåˆ†ã®çœŸã‚“ä¸­ã§å›ã‚‹é€Ÿã•
 
 	bool m_Started = false;
 	std::chrono::steady_clock::time_point m_LastUpdateClock;

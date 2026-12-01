@@ -113,6 +113,12 @@ namespace ChartLoader
 				key.fromMeasure = c["fromMeasure"].AsInt(1);
 				key.preset = c["preset"].AsString("default");
 				key.blendBeats = c["blendBeats"].AsFloat(2.0f);
+				if (c.Has("start") && c.Has("end"))
+				{
+					key.hasTime = true;
+					key.startTime = c["start"].AsFloat(0.0f);
+					key.endTime = c["end"].AsFloat(0.0f);
+				}
 				if (c.Has("eye") && c.Has("target"))
 				{
 					key.hasCustom = true;
@@ -121,8 +127,14 @@ namespace ChartLoader
 				}
 				result.cameraKeys.push_back(key);
 			}
+			const float beatSec = (result.bpm > 0.0f) ? 60.0f / result.bpm : 0.5f;
+			const float barSec = beatSec * (float)std::max(1, result.beatsPerBar);
+			auto arriveTime = [&](const CameraKey& k)
+				{
+					return k.hasTime ? k.endTime : result.offset + (float)(k.fromMeasure - 1) * barSec;
+				};
 			std::sort(result.cameraKeys.begin(), result.cameraKeys.end(),
-				[](const CameraKey& a, const CameraKey& b) { return a.fromMeasure < b.fromMeasure; });
+				[&](const CameraKey& a, const CameraKey& b) { return arriveTime(a) < arriveTime(b); });
 		}
 
 		//演出("gimmicks")時刻は秒、入り・抜けは拍で書いてある
@@ -134,6 +146,7 @@ namespace ChartLoader
 				GimmickEvent e;
 				std::string type = g["type"].AsString("");
 				if (type == "speed") e.type = GimmickType::Speed;
+				else if (type == "rise") e.type = GimmickType::Rise;
 				else continue;	//まだ作っていない種類は読み飛ばす
 
 				e.start = g["start"].AsFloat(0.0f);
@@ -141,6 +154,22 @@ namespace ChartLoader
 				e.easeIn = g["easeIn"].AsFloat(0.0f) * spb;
 				e.easeOut = g["easeOut"].AsFloat(0.0f) * spb;
 				e.speed = g["speed"].AsFloat(1.0f);
+				e.height = std::clamp(g["height"].AsFloat(1.0f), 0.05f, 10.0f);	//下から戻る：何秒前の高さまで上がるか
+				e.wait = std::clamp(g["wait"].AsFloat(0.5f), 0.0f, 10.0f);		//下から戻る：上がった所で待つ秒数
+				e.riseSec = std::clamp(g["riseSec"].AsFloat(0.15f), 0.0f, 2.0f);	//下から戻る：下から上がるのにかける秒数
+				//かかるレーン："lanes":[0,1,2]。書いていなければ全レーン（今までの譜面もそのまま）
+				e.lanes = 0x3Fu;
+				if (g.Has("lanes") && g["lanes"].IsArray())
+				{
+					e.lanes = 0u;
+					for (const auto& l : g["lanes"].arrayValue)
+					{
+						int lane = l.AsInt(-1);
+						if (lane >= 0 && lane < Gimmick::kLanes) e.lanes |= 1u << lane;	//そのレーンのビットを立てる
+					}
+					if (e.lanes == 0u) continue;	//レーンが1本もない演出は読み飛ばす
+				}
+
 				if (e.end <= e.start) continue;
 				result.gimmicks.push_back(e);
 			}

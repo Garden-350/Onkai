@@ -177,6 +177,7 @@ public:
 	static void SetLight(LIGHT Light);
 	static LIGHT GetLight() { return m_Light; }	//今のライト
 	static void SetMaterial(MATERIAL Material);
+	static void BindMaterialBuffer();
 	static void SetUV(float u, float v, float uw, float vh);
 
 	static void ClearCurrentDepth();	//今つながっている深度バッファをクリアする

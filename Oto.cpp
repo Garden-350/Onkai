@@ -1,4 +1,4 @@
-#include "Oto.h"
+ï»¿#include "Oto.h"
 #include "Renderer.h"
 #include <algorithm>
 #undef min
@@ -28,7 +28,7 @@ bool Oto::Load(const std::string& file, const std::string& texDir)
 		m_Materials.emplace_back(std::move(material));
 	}
 
-	//‚±‚Ì•”•i‚Ì^‚ñ’†‚ğ‘ª‚éi‚±‚±‚ğ’†S‚É©•ª‚Å‰ñ‚éj
+	//ã“ã®éƒ¨å“ã®çœŸã‚“ä¸­ã‚’æ¸¬ã‚‹ï¼ˆã“ã“ã‚’ä¸­å¿ƒã«è‡ªåˆ†ã§å›ã‚‹ï¼‰
 	const auto& verts = mesh.GetVertices();
 	Vector3 mn = verts[0].position, mx = verts[0].position;
 	for (const auto& v : verts)
@@ -68,7 +68,7 @@ bool Oto::SetMatcap(const std::string& file)
 		return false;
 	}
 	m_Matcap = std::move(tex);
-	m_Shader.Create("shader/matcapVS.hlsl", "shader/matcapPS.hlsl");	//ƒVƒF[ƒ_[‚ğƒ}ƒbƒgƒLƒƒƒbƒv—p‚É·‚µ‘Ö‚¦
+	m_Shader.Create("shader/matcapVS.hlsl", "shader/matcapPS.hlsl");	//ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã‚’ãƒãƒƒãƒˆã‚­ãƒ£ãƒƒãƒ—ç”¨ã«å·®ã—æ›¿ãˆ
 	return true;
 }
 
@@ -80,7 +80,29 @@ void Oto::Update()
 	m_LastUpdateClock = now;
 	dt = std::min(dt, 0.1f);
 
-	m_Rotation += m_SpinSpeed * dt;	//©•ª‚Ì^‚ñ’†‚Å‰ñ‚·Šp“x
+	m_Rotation += m_SpinSpeed * dt;	//è‡ªåˆ†ã®çœŸã‚“ä¸­ã§å›ã™è§’åº¦
+}
+
+Matrix Oto::WorldMatrix() const
+{
+	Matrix own = Matrix::CreateTranslation(-m_Pivot)
+		* Matrix::CreateRotationX(m_Rotation.x) * Matrix::CreateRotationY(m_Rotation.y) * Matrix::CreateRotationZ(m_Rotation.z)
+		* Matrix::CreateTranslation(m_Offset);
+	Matrix logo = Matrix::CreateScale(s_LogoScale)
+		* Matrix::CreateRotationX(s_LogoRotation.x) * Matrix::CreateRotationY(s_LogoRotation.y) * Matrix::CreateRotationZ(s_LogoRotation.z)
+		* Matrix::CreateTranslation(s_LogoPosition);
+	return own * logo;
+}
+
+//å½¢ã ã‘æãï¼šå½±ã‚’æãæ™‚ã«ã€å¤æˆ¦å ´ï¼ˆKosenjouï¼‰ã‹ã‚‰å‘¼ã°ã‚Œã‚‹ã€‚ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã¯å‘¼ã‚“ã å´ãŒä»˜ã‘ã¦ã„ã‚‹
+void Oto::DrawShape()
+{
+	if (m_Subsets.empty()) return;
+	Matrix world = WorldMatrix();
+	Renderer::SetWorldMatrix(&world);
+	m_MeshRenderer.BeforeDraw();
+	for (const auto& s : m_Subsets)
+		m_MeshRenderer.DrawSubset(s.IndexNum, s.IndexBase, s.VertexBase);
 }
 
 void Oto::Draw(Camera* cam)
@@ -90,13 +112,7 @@ void Oto::Draw(Camera* cam)
 	cam->SetCamera(0);
 	Renderer::SetBlendState(BS_NONE);
 
-	Matrix own = Matrix::CreateTranslation(-m_Pivot)
-		* Matrix::CreateRotationX(m_Rotation.x) * Matrix::CreateRotationY(m_Rotation.y) * Matrix::CreateRotationZ(m_Rotation.z)
-		* Matrix::CreateTranslation(m_Offset);
-	Matrix logo = Matrix::CreateScale(s_LogoScale)
-		* Matrix::CreateRotationX(s_LogoRotation.x) * Matrix::CreateRotationY(s_LogoRotation.y) * Matrix::CreateRotationZ(s_LogoRotation.z)
-		* Matrix::CreateTranslation(s_LogoPosition);
-	Matrix world = own * logo;
+	Matrix world = WorldMatrix();
 	Renderer::SetWorldMatrix(&world);
 
 	m_Shader.SetGPU();
@@ -107,11 +123,11 @@ void Oto::Draw(Camera* cam)
 		m_Materials[idx]->SetGPU();
 
 		if (m_Matcap)
-			m_Matcap->SetGPU();			//ƒ}ƒbƒgƒLƒƒƒbƒvi‹à‚Ì‹…j
+			m_Matcap->SetGPU();			//ãƒãƒƒãƒˆã‚­ãƒ£ãƒƒãƒ—ï¼ˆé‡‘ã®çƒï¼‰
 		else if (m_OverrideTexture)
-			m_OverrideTexture->SetGPU();	//ƒR[ƒh‚Å“\‚Á‚½‰æ‘œ
+			m_OverrideTexture->SetGPU();	//ã‚³ãƒ¼ãƒ‰ã§è²¼ã£ãŸç”»åƒ
 		else if (m_Materials[idx]->isTextureEnable() && idx < m_Textures.size())
-			m_Textures[idx]->SetGPU();		//ƒ‚ƒfƒ‹‚É“ü‚Á‚Ä‚¢‚½‰æ‘œ
+			m_Textures[idx]->SetGPU();		//ãƒ¢ãƒ‡ãƒ«ã«å…¥ã£ã¦ã„ãŸç”»åƒ
 
 		m_MeshRenderer.DrawSubset(m_Subsets[i].IndexNum, m_Subsets[i].IndexBase, m_Subsets[i].VertexBase);
 	}

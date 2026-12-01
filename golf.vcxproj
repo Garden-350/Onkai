@@ -169,6 +169,7 @@
     <ClCompile Include="JudgeSquareFx.cpp" />
     <ClCompile Include="JudgeSystem.cpp" />
     <ClCompile Include="KeyTexture.cpp" />
+    <ClCompile Include="Kosenjou.cpp" />
     <ClCompile Include="LakeGrass.cpp" />
     <ClCompile Include="LakeParticles.cpp" />
     <ClCompile Include="LaneTrack.cpp" />
@@ -210,7 +211,9 @@
     <ClCompile Include="SelectScene.cpp" />
     <ClCompile Include="SettingsOverlay.cpp" />
     <ClCompile Include="Shader.cpp" />
+    <ClCompile Include="ShadowMap.cpp" />
     <ClCompile Include="SkyBox.cpp" />
+    <ClCompile Include="SkyDome.cpp" />
     <ClCompile Include="SongIntro.cpp" />
     <ClCompile Include="sound.cpp" />
     <ClCompile Include="SpecialBeam.cpp" />
@@ -265,6 +268,7 @@
     <ClInclude Include="JudgeSquareFx.h" />
     <ClInclude Include="JudgeSystem.h" />
     <ClInclude Include="KeyTexture.h" />
+    <ClInclude Include="Kosenjou.h" />
     <ClInclude Include="LakeGrass.h" />
     <ClInclude Include="LakeParms.h" />
     <ClInclude Include="LakeParticles.h" />
@@ -283,6 +287,7 @@
     <ClInclude Include="OuterEdge.h" />
     <ClInclude Include="PauseOverlay.h" />
     <ClInclude Include="PlayerSettings.h" />
+    <ClInclude Include="ProcMesh.h" />
     <ClInclude Include="RibbonShapes.h" />
     <ClInclude Include="ScoreRule.h" />
     <ClInclude Include="ScreenEffects.h" />
@@ -315,8 +320,10 @@
     <ClInclude Include="SelectScene.h" />
     <ClInclude Include="SettingsOverlay.h" />
     <ClInclude Include="Shader.h" />
+    <ClInclude Include="ShadowMap.h" />
     <ClInclude Include="SimpleJson.h" />
     <ClInclude Include="SkyBox.h" />
+    <ClInclude Include="SkyDome.h" />
     <ClInclude Include="SongIntro.h" />
     <ClInclude Include="sound.h" />
     <ClInclude Include="SpecialBeam.h" />

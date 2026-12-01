@@ -28,7 +28,7 @@ namespace NotePath
 		if (!note.IsFlick())	//フリックは敵の方へ飛ぶので今まで通り
 		{
 			//速さの演出：「進んだ量」で進み具合を出す。逆走中は 1 を越えて判定円より手前（下）にも出る
-			t = Gimmick::Progress(startTime, endTime, now);
+			t = Gimmick::DisplayProgress(note.lane, startTime, endTime, now);
 			tMax = 1.0f + Gimmick::kBelowLimit;
 		}
 		if (t < 0.0f) t = 0.0f;
@@ -78,7 +78,7 @@ namespace NotePath
 		const Vector3& judgePos = note.judgePos;
 		Vector3 spawnPos = judgePos + (note.spawnPos - judgePos) * highSpeed;
 
-		float t = Gimmick::Progress(startTime, arriveTime, now); // クランプしない（速さの演出も考える。演出なしなら今までと同じ）
+		float t = Gimmick::Progress(note.lane, startTime, arriveTime, now); // クランプしない（速さの演出も考える。演出なしなら今までと同じ）
 		Vector3 basePos = Vector3::Lerp(spawnPos, judgePos, t);
 
 		if (note.spiralRadius > 0.0001f)

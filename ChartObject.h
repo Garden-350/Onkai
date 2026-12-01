@@ -288,6 +288,7 @@ private:
 
 	void DrawHighwayLongNotes(Camera* cam);
 	void DrawSpawnMagicCircle(Camera* cam, const ChartNote& note);
+	bool IsNoteVisible(const ChartNote& note)const;
 
 	bool m_HoldSePlaying = false;			// 押している間のループ音が鳴っているか
 	bool IsHoldingLong(const ChartNote& n) const;
@@ -444,6 +445,7 @@ private:
 
 	std::vector<LaneTrack> m_Tracks;	//レーンの区切り
 	float m_Offset = 0.0f;
+	void LinkTopCameraToTracks(float bpm, int beatsPerBar);	//カメラ「上から」の間、全レーンを上から降らせる
 	void ApplyLaneDirections(float bpm, int beatsPerBar);	//方向に合わせてノーツの出現位置を決め直す
 	void ApplyTrackJudgePositions(float bpm, int beatsPerBar);	//区切りに合わせて判定円を動かす
 

@@ -4,6 +4,7 @@
 #include "main.h"
 #include "ChartObject.h"
 #include "TestPlay.h"
+#include "PianoIO.h"
 
 Game* Game::m_Instance;
 
@@ -167,6 +168,7 @@ void Game::Draw()
 		if (auto chart = dynamic_cast<ChartObject*>(o.get()))
 		{
 			flashAlpha = chart->GetFlashAlpha();
+			m_Instance->m_PostFlash.SetHeat(chart->GetHeatSpots());
 			break;
 		}
 	}
@@ -184,7 +186,7 @@ void Game::Uninit()
 {
 	// ƒJƒƒ‰I—¹ˆ—
 	m_Instance->m_Camera.Uninit();
-
+	PianoIO::Get().Uninit();
 	
 	for (auto& o : m_Instance->m_Objects)
 	{

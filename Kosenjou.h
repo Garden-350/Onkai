@@ -1,24 +1,4 @@
 ﻿#pragma once
-// ============================================================
-// Kosenjou : タイトルのワンシーン「古戦場」
-//   空（スカイドーム）・地面・旅人・刺さった剣や槍・遠くの魔法都市・咲いていく花 を描く
-//   太陽（夜は月）の光で、本物の影（シャドウマップ）を落とす
-//
-//   時間（何時か）・花の開き・左右の入れかえ は TitleScene から決める
-//     SetHour(6.0f)    … 朝 6 時（日の出）。12 = 昼、18 = 日の入り、0 = 真夜中
-//     SetBloom(0〜1)   … 0 = つぼみ（草も生えていない）、1 = 満開
-//     SetSwapped(true) … 旅人と魔法都市の左右を入れかえる（左右反転）
-//     SetRim(0〜1)     … 旅人の縁を光らせる強さ（逆光の見せ方）
-//
-//   描く順番：影（光から深さだけ）→ 空 → 地面・物 → 花
-//   TitleScene で、タイトルのモデルより先に AddObject すること（空と地面を先に描くため）
-//
-//   差し替え（11/28）
-//     ・箱で作った物（旅人・武器・がれき・都市・花・草）は SetBuiltIn で消せる
-//     ・代わりのモデル（FBX / OBJ）は AddModel で読んで、PlaceModel / ScatterModel で置く
-//     ・地面に絵（クレーターなど）を貼るのは SetGroundTexture
-//     ・タイトルのロゴなど、ほかの物の影は AddShadowCaster で足す
-// ============================================================
 #include "Object.h"
 #include "Shader.h"
 #include "VertexBuffer.h"
@@ -100,6 +80,29 @@ public:
 	// 旅人の立つ所（左右を入れかえる前）
 	static DirectX::SimpleMath::Vector3 TravelerPos();
 
+	// ---- 丘の上のピアノ（12/7） ----
+	//   丘：ピアノを置く所を、まわりより少し高くする（GroundHeight に足す。shader\kosenjouCommon.hlsl の GroundHeightAt にも同じ数を書く）
+	static constexpr float kHillX = 0.0f, kHillZ = 120.0f;	// 丘のてっぺん（x, z）
+	static constexpr float kHillHeight = 70.0f;			// 丘の高さ（70 ≒ 1.3m）
+	static constexpr float kHillRadius = 260.0f;			// 丘の広がり
+	static constexpr float kHillKeepOut = 100.0f;			// てっぺんからこの半径には、花と草を生やさない（ピアノの足元）
+	static DirectX::SimpleMath::Vector3 HillTop() { return DirectX::SimpleMath::Vector3(kHillX, GroundHeight(kHillX, kHillZ), kHillZ); }
+	// 月の向き（地面 → 月）を決める。呼ばなければ今まで通り（左上の奥）
+	void SetMoonDir(const DirectX::SimpleMath::Vector3& toMoon) { m_MoonDir = toMoon; m_MoonDir.Normalize(); m_UseMoonDir = true; }
+	// 地面と物を描いたあとに呼ばれる（影の絵・b7 がつながったまま。ピアノなど、自分のシェーダーで描く物）
+	void AddDrawHook(std::function<void()> draw) { m_DrawHooks.push_back(std::move(draw)); }
+	// 足す明かり（光の柱など）。たいまつのあとに入る（合わせて kMaxPointLights 個まで。ゆらがない）
+	struct ExtraLight 
+	{
+		DirectX::SimpleMath::Vector3 pos;
+		DirectX::SimpleMath::Vector3 color;
+		float radius = 0.0f;
+		DirectX::SimpleMath::Vector3 dir = DirectX::SimpleMath::Vector3(0.0f, 0.0f, 0.0f);
+		float coneDeg = 30.0f;	//光の円錐の半分の角度
+		float softDeg = 8.0f;	//縁のぼかし
+	};
+	void SetExtraLights(const std::vector<ExtraLight>& lights) { m_ExtraLights = lights; }
+
 private:
 	// シェーダーに送る値（b7）。シェーダーの kosenjouCommon.hlsl と同じ並びにする
 	struct KosenjouCB
@@ -124,6 +127,7 @@ private:
 		DirectX::SimpleMath::Vector4 pointPos[kMaxPointLights];		// 夜の明かり xyz：場所 w：届く距離
 		DirectX::SimpleMath::Vector4 pointColor[kMaxPointLights];	// rgb：色×強さ
 		DirectX::SimpleMath::Vector4 pointInfo;						// x：明かりの数
+		DirectX::SimpleMath::Vector4 pointDir[kMaxPointLights];		//スポットライトが向く方向
 	};
 
 	// 描く物 1 つぶん
@@ -204,4 +208,10 @@ private:
 	float m_Rim = 0.0f;
 	float m_Wind = 1.0f;
 	float m_Time = 0.0f;
+
+	// 丘の上のピアノ（12/7）
+	DirectX::SimpleMath::Vector3 m_MoonDir = DirectX::SimpleMath::Vector3(0.0f, 0.3f, 1.0f);
+	bool m_UseMoonDir = false;
+	std::vector<std::function<void()>> m_DrawHooks;
+	std::vector<ExtraLight> m_ExtraLights;
 };

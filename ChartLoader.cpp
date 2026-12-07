@@ -175,6 +175,53 @@ namespace ChartLoader
 			}
 		}
 
+		//レーンの動き("lanes")
+		if (root.Has("lanes") && root["lanes"].IsArray())
+		{
+			for (const auto& jl : root["lanes"].arrayValue)
+			{
+				LaneShow::Lane l;
+				l.id = jl["id"].AsInt(-1);
+				l.key = std::clamp(jl["key"].AsInt(0), 0, 5);
+				l.parent = jl["parent"].AsInt(-1);
+				l.birth = jl["birth"].AsFloat(-1.0f);
+				if (l.id < 0) continue;
+				for (int c = 0; c < LaneShow::ChannelCount; c++)
+				{
+					const char* name = LaneShow::ChannelJson(c);
+					if (!jl.Has(name) || !jl[name].IsArray()) continue;
+					for (const auto& k : jl[name].arrayValue)
+					{
+						std::string e = k["ease"].AsString("smooth");
+						LaneShow::Key key;
+						key.time = k["t"].AsFloat(0.0f);
+						key.value = k["v"].AsFloat(LaneShow::ChannelDefault(c));
+						key.ease = (e == "step") ? LaneShow::Ease::Step : (e == "linear" || e == "liner") ? LaneShow::Ease::Linner : LaneShow::Ease::Smooth;
+						l.ch[c].keys.push_back(key);
+					}
+					l.ch[c].Sort();
+				}
+				if (jl.Has("cuts") && jl["cuts"].IsArray())
+				{
+					for (const auto& k : jl["cuts"].arrayValue)
+					{
+						LaneShow::Cut cut;
+						cut.time = k["time"].AsFloat(0.0f);
+						cut.at = std::clamp(k["at"].AsFloat(0.5f), 0.0f, 1.0f);
+						cut.mode = (k["mode"].AsString("short") == "curtain") ? LaneShow::CutMode::Curtain : LaneShow::CutMode::Short;
+						cut.burn = std::clamp(k["burn"].AsFloat(0.45f), 0.12f, 2.0f);
+						cut.from = std::clamp(k["from"].AsInt(0), -1, 1);
+						l.cuts.push_back(cut);
+					}
+					std::sort(l.cuts.begin(), l.cuts.end(), [](const LaneShow::Cut& a, const LaneShow::Cut& b)
+						{
+							return a.time < b.time;
+						});
+				}
+				result.lanes.push_back(l);
+			}
+		}
+
 		// ── 音声ファイル名の読み込み ──
 		if (root.Has("audioFile"))
 			result.audioFile = root["audioFile"].AsString("");

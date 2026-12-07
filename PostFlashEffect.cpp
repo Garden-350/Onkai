@@ -1,12 +1,21 @@
-#include "PostFlashEffect.h"
+ï»¿#include "PostFlashEffect.h"
 #include "Renderer.h"
+#include <chrono>
 
 struct FlashCBData
 {
-	DirectX::SimpleMath::Vector4 flashColor; // rgb + –¢g—p
+	DirectX::SimpleMath::Vector4 flashColor; //rgb + æœªä½¿ç”¨
 	float flashAlpha;
-	float pad[3];
+	float heatTime;		//é™½ç‚ã‚†ã‚‰ã‚†ã‚‰ã‚’å‹•ã‹ã™ç§’
+	float pad[2];
+	DirectX::SimpleMath::Vector4 heat[4];	//é™½ç‚ï¼šPostFlashPS.hlsl ã¨åŒã˜ä¸¦ã³
 };
+
+void PostFlashEffect::SetHeat(const std::vector<DirectX::SimpleMath::Vector4>& spots)
+{
+	m_HeatCount = (int)std::min<size_t>(spots.size(), 4);
+	for (int i = 0; i < m_HeatCount; i++) m_Heat[i] = spots[i];
+}
 
 void PostFlashEffect::Init(int width, int height)
 {
@@ -16,7 +25,7 @@ void PostFlashEffect::Init(int width, int height)
 	auto device = Renderer::GetDevice();
 
 
-	// „Ÿ„Ÿ ƒIƒtƒXƒNƒŠ[ƒ“‚ÌƒV[ƒ“—pƒeƒNƒXƒ`ƒƒ „Ÿ„Ÿ
+	//ã‚ªãƒ•ã‚¹ã‚¯ãƒªãƒ¼ãƒ³ã®ã‚·ãƒ¼ãƒ³ç”¨ãƒ†ã‚¯ã‚¹ãƒãƒ£
 	D3D11_TEXTURE2D_DESC desc = {};
 	desc.Width = width;
 	desc.Height = height;
@@ -46,10 +55,10 @@ void PostFlashEffect::Init(int width, int height)
 	else
 		OutputDebugStringA("[PostFlashEffect] PostFlashPS.hlsl load OK\n");
 
-	// „Ÿ„Ÿ ƒVƒF[ƒ_‚Ìƒ[ƒhiRenderer‚ÌŠù‘¶ƒwƒ‹ƒp[‚ğg‚¤j„Ÿ„Ÿ
-	// ƒtƒ‹ƒXƒNƒŠ[ƒ“OŠpŒ`‚Í“ü—ÍƒŒƒCƒAƒEƒg•s—v‚È\¬‚É‚µ‚½‚¢‚ªA
-	// CreateVertexShader‚ÍD3D11_INPUT_ELEMENT_DESC”z—ñ‚ğ—v‹‚·‚é‚Ì‚ÅA
-	// ƒ_ƒ~[‚Å‹ó”z—ñinumElements=0j‚ğ“n‚·
+	// ã‚·ã‚§ãƒ¼ãƒ€ã®ãƒ­ãƒ¼ãƒ‰ï¼ˆRendererã®æ—¢å­˜ãƒ˜ãƒ«ãƒ‘ãƒ¼ã‚’ä½¿ã†ï¼‰
+	// ãƒ•ãƒ«ã‚¹ã‚¯ãƒªãƒ¼ãƒ³ä¸‰è§’å½¢ã¯å…¥åŠ›ãƒ¬ã‚¤ã‚¢ã‚¦ãƒˆä¸è¦ãªæ§‹æˆã«ã—ãŸã„ãŒã€
+	// CreateVertexShaderã¯D3D11_INPUT_ELEMENT_DESCé…åˆ—ã‚’è¦æ±‚ã™ã‚‹ã®ã§ã€
+	// ãƒ€ãƒŸãƒ¼ã§ç©ºé…åˆ—ï¼ˆnumElements=0ï¼‰ã‚’æ¸¡ã™
 	Renderer::CreateVertexShader(
 		m_VS.GetAddressOf(), m_Layout.GetAddressOf(),
 		nullptr, 0,
@@ -57,10 +66,10 @@ void PostFlashEffect::Init(int width, int height)
 	);
 	Renderer::CreatePixelShader(m_PS.GetAddressOf(), "shader/PostFlashPS.hlsl");
 
-	// „Ÿ„Ÿ ’è”ƒoƒbƒtƒ@ „Ÿ„Ÿ
+	// â”€â”€ å®šæ•°ãƒãƒƒãƒ•ã‚¡ â”€â”€
 	Renderer::CreateConstantBufferWrite(sizeof(FlashCBData), m_FlashCB.GetAddressOf());
 
-	// „Ÿ„Ÿ ƒTƒ“ƒvƒ‰[ „Ÿ„Ÿ
+	// â”€â”€ ã‚µãƒ³ãƒ—ãƒ©ãƒ¼ â”€â”€
 	D3D11_SAMPLER_DESC sampDesc = {};
 	sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
 	sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -75,12 +84,12 @@ void PostFlashEffect::BeginScene()
 {
 	auto context = Renderer::GetDeviceContext();
 
-	float clearColor[4] = { 0.39f, 0.58f, 0.93f, 1.0f }; // CornflowerBlue‘Š“–
+	float clearColor[4] = { 0.39f, 0.58f, 0.93f, 1.0f }; // CornflowerBlueç›¸å½“
 	context->ClearRenderTargetView(m_SceneRTV.Get(), clearColor);
 
 	context->ClearDepthStencilView(Renderer::GetDepthStencilView(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 
-	// depth‚ÍŠù‘¶‚ÌRenderer‚ÌDSV‚ğ‚»‚Ì‚Ü‚Üg‚¢‰ñ‚·
+	// depthã¯æ—¢å­˜ã®Rendererã®DSVã‚’ãã®ã¾ã¾ä½¿ã„å›ã™
 	context->OMSetRenderTargets(1, m_SceneRTV.GetAddressOf(), Renderer::GetDepthStencilView());
 
 	D3D11_VIEWPORT vp = {};
@@ -95,27 +104,32 @@ void PostFlashEffect::EndSceneAndApply(float flashAlpha)
 {
 	auto context = Renderer::GetDeviceContext();
 
-	// „Ÿ„Ÿ ’è”ƒoƒbƒtƒ@XV „Ÿ„Ÿ
+	//å®šæ•°ãƒãƒƒãƒ•ã‚¡æ›´æ–°
 	D3D11_MAPPED_SUBRESOURCE mapped;
 	context->Map(m_FlashCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
-	FlashCBData cbData;
-	cbData.flashColor = DirectX::SimpleMath::Vector4(1.0f, 1.0f, 1.0f, 1.0f); // ”’
+	FlashCBData cbData = {};
+	cbData.flashColor = DirectX::SimpleMath::Vector4(1.0f, 1.0f, 1.0f, 1.0f); // ç™½
 	cbData.flashAlpha = flashAlpha;
+	//é™½ç‚
+	static const auto kStart = std::chrono::steady_clock::now();
+	cbData.heatTime = std::chrono::duration<float>(std::chrono::steady_clock::now() - kStart).count();
+	for (int i = 0; i < 4; i++) cbData.heat[i] = (i < m_HeatCount) ? m_Heat[i] : DirectX::SimpleMath::Vector4::Zero;
+	m_HeatCount = 0;	//æ¯ãƒ•ãƒ¬ãƒ¼ãƒ æ¸¡ã—ã¦ã‚‚ã‚‰ã†
 	memcpy(mapped.pData, &cbData, sizeof(cbData));
 	context->Unmap(m_FlashCB.Get(), 0);
 
-	// „Ÿ„Ÿ •`‰ææ‚ğƒoƒbƒNƒoƒbƒtƒ@‚Ö–ß‚· „Ÿ„Ÿ
-	//i[“x‚È‚µE•‚ÅƒNƒŠƒAE‘‹‚É‡‚í‚¹‚½16:9‚Ìƒrƒ…[ƒ|[ƒgB‘‹‚Ì‘å‚«‚³‚ª•Ï‚í‚Á‚Ä‚à‰f‚é‚æ‚¤‚Éj
+	//æç”»å…ˆã‚’ãƒãƒƒã‚¯ãƒãƒƒãƒ•ã‚¡ã¸æˆ»ã™
+	//ï¼ˆæ·±åº¦ãªã—ãƒ»é»’ã§ã‚¯ãƒªã‚¢ãƒ»çª“ã«åˆã‚ã›ãŸ16:9ã®ãƒ“ãƒ¥ãƒ¼ãƒãƒ¼ãƒˆã€‚çª“ã®å¤§ãã•ãŒå¤‰ã‚ã£ã¦ã‚‚æ˜ ã‚‹ã‚ˆã†ã«ï¼‰
 	Renderer::SetBackBufferTarget();
 
-	// ƒtƒ‰ƒbƒVƒ…–³‚µ(alpha<=0)‚È‚çƒV[ƒ“ƒeƒNƒXƒ`ƒƒ‚ğ‚»‚Ì‚Ü‚Ü“]‘—‚·‚é‚¾‚¯‚Å‚àOK‚¾‚ªA
-	// ƒVƒF[ƒ_‘¤‚Åalpha=0‚È‚ç‘f’Ê‚µ‚É‚È‚é‚æ‚¤‚É‚µ‚Ä‚¢‚é‚Ì‚Å‚»‚Ì‚Ü‚ÜŒÄ‚ñ‚Å‚æ‚¢
+	// ãƒ•ãƒ©ãƒƒã‚·ãƒ¥ç„¡ã—(alpha<=0)ãªã‚‰ã‚·ãƒ¼ãƒ³ãƒ†ã‚¯ã‚¹ãƒãƒ£ã‚’ãã®ã¾ã¾è»¢é€ã™ã‚‹ã ã‘ã§ã‚‚OKã ãŒã€
+	// ã‚·ã‚§ãƒ¼ãƒ€å´ã§alpha=0ãªã‚‰ç´ é€šã—ã«ãªã‚‹ã‚ˆã†ã«ã—ã¦ã„ã‚‹ã®ã§ãã®ã¾ã¾å‘¼ã‚“ã§ã‚ˆã„
 	context->IASetInputLayout(nullptr);
 	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
 	ID3D11Buffer* nullVB = nullptr;
 	UINT stride = 0, offset = 0;
-	context->IASetVertexBuffers(0, 1, &nullVB, &stride, &offset); // ’¸“_ƒoƒbƒtƒ@–³‚µiVS“à‚ÅID‚©‚ç¶¬j
+	context->IASetVertexBuffers(0, 1, &nullVB, &stride, &offset); //é ‚ç‚¹ãƒãƒƒãƒ•ã‚¡ç„¡ã—ï¼ˆVSå†…ã§IDã‹ã‚‰ç”Ÿæˆï¼‰
 
 	context->VSSetShader(m_VS.Get(), nullptr, 0);
 	context->PSSetShader(m_PS.Get(), nullptr, 0);
@@ -126,7 +140,7 @@ void PostFlashEffect::EndSceneAndApply(float flashAlpha)
 	Renderer::SetBlendState(BS_NONE);
 	context->Draw(3, 0);
 
-	// Œã•Ğ•t‚¯FSRV‚ğƒAƒ“ƒoƒCƒ“ƒhi“¯‚¶ƒeƒNƒXƒ`ƒƒ‚ğŸƒtƒŒ[ƒ€RTV‚Æ‚µ‚Äg‚¤‚½‚ß•K{j
+	//å¾Œç‰‡ä»˜ã‘ï¼šSRVã‚’ã‚¢ãƒ³ãƒã‚¤ãƒ³ãƒ‰ï¼ˆåŒã˜ãƒ†ã‚¯ã‚¹ãƒãƒ£ã‚’æ¬¡ãƒ•ãƒ¬ãƒ¼ãƒ RTVã¨ã—ã¦ä½¿ã†ãŸã‚å¿…é ˆï¼‰
 	ID3D11ShaderResourceView* nullSRV = nullptr;
 	context->PSSetShaderResources(0, 1, &nullSRV);
 }

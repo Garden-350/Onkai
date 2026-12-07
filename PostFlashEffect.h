@@ -1,7 +1,8 @@
-#pragma once
+﻿#pragma once
 #include <d3d11.h>
 #include <wrl/client.h>
 #include <SimpleMath.h>
+#include <vector>
 
 using Microsoft::WRL::ComPtr;
 
@@ -22,9 +23,13 @@ private:
 	int m_Width = 0;
 	int m_Height = 0;
 
+	DirectX::SimpleMath::Vector4 m_Heat[4];	//陽炎（12/2）：xy = 画面の場所、z = 大きさ、w = 強さ
+	int m_HeatCount = 0;
+
 public:
 	void Init(int width, int height);
 	void BeginScene();
 	void EndSceneAndApply(float flashAlpha);
+	void SetHeat(const std::vector<DirectX::SimpleMath::Vector4>& spots);	//陽炎（12/2）：EndSceneAndApply の前に毎フレーム
 };
 

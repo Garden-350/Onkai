@@ -39,6 +39,7 @@
 #include "KeyTexture.h"
 #include "LaneTrack.h"
 #include "CameraTrack.h"
+#include "LaneStrips.h"
 
 class Player;
 class Enemy;
@@ -212,6 +213,7 @@ public:
 		return m_ScreenEffects.GetFlashAlpha();
 	}
 	float GetMusicTime() const { return m_MusicTime; }	// 曲の再生時刻(秒)
+	const std::vector<DirectX::SimpleMath::Vector4>& GetHeatSpots() const { return m_HeatSpots; }
 	float GetBpm() const { return m_Bpm; }
 	float GetCountInTime() const { return m_CountInTime; }	//カウントイン一小節の秒数
 	float GetHype01() const { return m_Hype.Get01(); }
@@ -277,7 +279,19 @@ private:
 	std::vector<ChartKeyLightEffect> m_LightEffects;	//判定時のキーライト点滅エフェクト
 	std::chrono::steady_clock::time_point m_LastUpdateClock;
 	std::vector<LongBeamRibbon::Point> m_LongPoints; //帯の点（毎フレーム作り直す）
+	std::vector<LaneShow::Lane> m_Lanes;	//譜面の"lanes"
+	std::vector<ChartJudgeCircle> m_BaseCircles;	//ずらす前の判定円（増やしたレーンの場所に使う）
 	std::string m_AudioFile;
+
+	LaneStrips m_LaneStrips;	//増やしたレーン・切る演出を描画
+	const LaneMirror* m_DrawMirror = nullptr;	//増やしたレーンにノーツを描いている間だけ
+	LaneShow::State MainLaneState(int key, float t) const;
+	void ApplyLaneShow(float bpm, int beatsPerBar);
+	LaneShowFrame MakeLaneShowFrame(Camera* cam) const;
+
+	void ApplyLaneRestores(float bpm, int beatsPerBar);	//レーザー
+	std::vector<DirectX::SimpleMath::Vector4> m_HeatSpots;	//陽炎：xy = 画面の場所、z = 大きさ　w = 強さ
+
 	float m_NoteScale = 40.0f;	// TAPモデルの表示スケール
 	float m_BarrierSparkleTimer[6] = { 0,0,0,0,0,0 };	//レーンごとのキラキラパーティクル生成タイマー
 	float m_LongAmbientParticleTimer[6] = { 0,0,0,0,0,0 };

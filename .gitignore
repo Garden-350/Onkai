@@ -360,4 +360,7 @@ MigrationBackup/
 .ionide/
 
 # Fody - auto-generated XML schema
-FodyWeavers.xsd
+FodyWeavers.xsd無効なスイッチです - /sound
+
+assets/sound/piano.sf2
+Claude outputs/

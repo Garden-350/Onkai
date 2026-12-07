@@ -32,7 +32,7 @@ namespace
 	const Color kSoil(0.34f, 0.31f, 0.22f, 1.0f);	// 地面の色（絵を貼っていない時）
 
 	// ---- 夜（12/1） ----
-	constexpr float kMoonPower = 0.95f;						// 月の光の強さ（前は 0.55）
+	constexpr float kMoonPower = 2.95f;						// 月の光の強さ（前は 0.55）
 	const Vector3 kNightAmbient(0.045f, 0.055f, 0.095f);	// 夜のまわりの明るさの下限（真っ暗にならないように）
 	// 篝火の場所（x, z）。左右の入れかえで一緒に反対側へ行く。消すのは SetBuiltIn(BuiltIn::Lamps, false)
 	const Vector2 kBraziers[] =
@@ -101,6 +101,19 @@ namespace
 	}
 }
 
+// 丘（12/7）：ピアノを置く所を少し高く。GroundHeight に足す
+static float HillBump(float x, float z)
+{
+	float dx = x - Kosenjou::kHillX, dz = z - Kosenjou::kHillZ;
+	return Kosenjou::kHillHeight * std::exp(-(dx * dx + dz * dz) / (2.0f * Kosenjou::kHillRadius * Kosenjou::kHillRadius));
+}
+// 丘のてっぺんの近く（ピアノの足元）か：花と草を生やさない
+static bool NearHill(float x, float z)
+{
+	float dx = x - Kosenjou::kHillX, dz = z - Kosenjou::kHillZ;
+	return dx * dx + dz * dz < Kosenjou::kHillKeepOut * Kosenjou::kHillKeepOut;
+}
+
 // 地面の高さ：ゆるい起伏。cos と |x| だけ使って左右対称にしてある（左右を入れかえても物が浮かない）
 float Kosenjou::GroundHeight(float x, float z)
 {
@@ -108,7 +121,8 @@ float Kosenjou::GroundHeight(float x, float z)
 	return kGroundY
 		+ 14.0f * std::cos(ax * 0.0045f) * std::sin(z * 0.0032f + 0.6f)
 		+ 6.0f * std::cos(ax * 0.012f + z * 0.009f)
-		+ 0.012f * std::max(0.0f, z - 600.0f);	// 奥ほど少し高く（地平線が見えすぎないように）
+		+ 0.012f * std::max(0.0f, z - 600.0f)	// 奥ほど少し高く（地平線が見えすぎないように）
+		+ HillBump(x, z);	// 丘（12/7）
 }
 
 Vector3 Kosenjou::TravelerPos()
@@ -149,6 +163,8 @@ void Kosenjou::Uninit()
 	m_CBuffer.Reset();
 	m_Models.clear();
 	m_ShadowCasters.clear();
+	m_DrawHooks.clear();
+	m_ExtraLights.clear();
 }
 
 // ============================================================
@@ -176,7 +192,7 @@ int Kosenjou::AddModel(const ModelDesc& desc)
 		for (size_t i = 0; i < model->materials.size(); i++)
 		{
 			auto tex = std::make_unique<Texture>();
-			if(tex->Load(desc.texture))
+			if (tex->Load(desc.texture))
 			{
 				model->materials[i].TextureEnable = TRUE;
 				model->textures.push_back(std::move(tex));
@@ -476,6 +492,7 @@ void Kosenjou::BuildGrass()
 	for (int i = 0; i < kGrassCount; i++)
 	{
 		float x = rng.Range(-1100.0f, 1100.0f), z = rng.Range(-380.0f, 900.0f);
+		if (NearHill(x, z)) continue;	// ピアノの足元には生やさない（12/7）
 		Vector3 base(x, GroundHeight(x, z), z);
 		float seed = rng.Range(0.0f, 0.5f);	// 草は早く生える
 		Color g(rng.Range(0.25f, 0.38f), rng.Range(0.42f, 0.55f), rng.Range(0.16f, 0.24f), 0.0f);
@@ -505,6 +522,7 @@ void Kosenjou::BuildFlowers()
 	for (int i = 0; i < kFlowerCount; i++)
 	{
 		float x = rng.Range(-1000.0f, 1000.0f), z = rng.Range(-380.0f, 800.0f);
+		if (NearHill(x, z)) continue;	// ピアノの足元には生やさない（12/7）
 		Vector3 base(x, GroundHeight(x, z), z);
 		float h = rng.Range(12.0f, 24.0f);
 		float seed = rng.Range(0.25f, 1.0f);
@@ -558,13 +576,14 @@ void Kosenjou::UpdateSky(Camera* cam)
 
 	// 手でずらす（12/1）：向きを「東西の角度」と「高さの角度」に分けて、それぞれ足してから向きに戻す
 	auto offsetDir = [this](const Vector3& d)
-	{
-		float az = std::atan2(d.z, d.x) + m_SunYaw;
-		float el = std::clamp(std::asin(std::clamp(d.y, -1.0f, 1.0f)) + m_SunPitch, -0.6f, 1.55f);
-		return Vector3(std::cos(el) * std::cos(az), std::sin(el), std::cos(el) * std::sin(az));
-	};
+		{
+			float az = std::atan2(d.z, d.x) + m_SunYaw;
+			float el = std::clamp(std::asin(std::clamp(d.y, -1.0f, 1.0f)) + m_SunPitch, -0.6f, 1.55f);
+			return Vector3(std::cos(el) * std::cos(az), std::sin(el), std::cos(el) * std::sin(az));
+		};
 	toSun = offsetDir(toSun);
 	toMoon = offsetDir(toMoon);
+	if (m_UseMoonDir) toMoon = m_MoonDir;	// 12/7：タイトルが決めた月の向き
 	float elev = toSun.y;
 
 	// 太陽の光の強さ（沈むと 0）と色（低いほど赤い）
@@ -590,7 +609,7 @@ void Kosenjou::UpdateSky(Camera* cam)
 	// まわりの光：空の色（昼は青い）なので、影の中はうっすら青くなる。kAmbientScale を下げると影が濃くなる
 	m_CB.skyAmbient = V4((zenith * 0.55f + horizon * 0.30f) * kAmbientScale + Vector3(0.015f, 0.015f, 0.025f) + kNightAmbient * (1.0f - sunK));
 	m_CB.groundAmbient = V4((Vector3(0.20f, 0.16f, 0.12f) * (0.15f + 0.45f * sunK) + horizon * 0.08f) * kAmbientScale);
-	m_CB.fogColor = V4(horizon * 0.85f + zenith * 0.15f, 0.00035f);
+	m_CB.fogColor = V4(horizon * 0.85f + zenith * 0.15f, 0.00008f);
 	Vector3 camPos = cam->GetPosition();
 	m_CB.cameraPos = V4(camPos, 1.0f);
 	m_CB.params = Vector4(m_Time, m_Bloom, m_Shadow.GetTexelSize(), kShadowStrength);
@@ -658,17 +677,18 @@ void Kosenjou::UpdatePointLights(const Matrix& side)
 	int n = 0;
 	// ゆらぎ（炎がちらちらする）：明かりごとにずらす
 	auto flicker = [this](int i)
-	{
-		return 0.85f + 0.10f * std::sin(m_Time * 13.0f + i * 1.7f) + 0.05f * std::sin(m_Time * 29.0f + i * 3.1f);
-	};
+		{
+			return 0.85f + 0.10f * std::sin(m_Time * 13.0f + i * 1.7f) + 0.05f * std::sin(m_Time * 29.0f + i * 3.1f);
+		};
 	auto addLight = [&](const Vector3& pos, const Color& c, float power, float radius)
-	{
-		if (n >= kMaxPointLights || power <= 0.001f) return;
-		float p = power * flicker(n);
-		m_CB.pointPos[n] = Vector4(pos.x, pos.y, pos.z, radius);
-		m_CB.pointColor[n] = Vector4(c.x * p, c.y * p, c.z * p, 0.0f);
-		n++;
-	};
+		{
+			if (n >= kMaxPointLights || power <= 0.001f) return;
+			float p = power * flicker(n);
+			m_CB.pointPos[n] = Vector4(pos.x, pos.y, pos.z, radius);
+			m_CB.pointColor[n] = Vector4(c.x * p, c.y * p, c.z * p, 0.0f);
+			m_CB.pointDir[n] = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+			n++;
+		};
 
 	// 篝火：炎はいつも燃えている（夜ほど大きく）。光は夕方から
 	if (Shown(BuiltIn::Lamps))
@@ -694,6 +714,25 @@ void Kosenjou::UpdatePointLights(const Matrix& side)
 			if (m_NightK > 0.01f) m_Flames.push_back({ pos, kTorchFlame * Smooth(0.0f, 0.5f, m_NightK) });
 			addLight(pos + Vector3(0.0f, kTorchFlame, 0.0f), ml.color, kTorchPower * m_NightK, ml.radius);
 		}
+	}
+	// 足す明かり
+	for (const ExtraLight& e : m_ExtraLights)
+	{
+		if (n >= kMaxPointLights) break;
+		m_CB.pointPos[n] = Vector4(e.pos.x, e.pos.y, e.pos.z, e.radius);
+		Vector3 d = e.dir;
+		float cosOuter = 0.0f, cosInner = 0.0f;
+		if (d.LengthSquared() > 1e-6f)	//向きがある＝スポットライト
+		{
+			d.Normalize();
+			const float outer = std::clamp(e.coneDeg, 1.0f, 89.0f);
+			const float inner = std::max(outer - std::max(e.softDeg, 0.5f), 0.0f);
+			cosOuter = std::cos(DirectX::XMConvertToRadians(outer));
+			cosInner = std::cos(DirectX::XMConvertToRadians(inner));
+		}
+		m_CB.pointColor[n] = Vector4(e.color.x, e.color.y, e.color.z, cosInner);
+		m_CB.pointDir[n] = Vector4(d.x, d.y, d.z, cosOuter);
+		n++;
 	}
 	m_CB.pointInfo = Vector4((float)n, 0.0f, 0.0f, 0.0f);
 }
@@ -828,6 +867,9 @@ void Kosenjou::Draw(Camera* cam)
 
 	// 篝火の台
 	if (Shown(BuiltIn::Lamps)) DrawPart(m_Lamps, side, 0.0f, false);
+
+	// ピアノなど（12/7）：影の絵と b7 がつながったまま、自分のシェーダーで描く
+	for (auto& hook : m_DrawHooks) hook();
 
 	// ---- 4. 花と草：育って、風でゆれる ----
 	m_FlowerShader.SetGPU();

@@ -91,6 +91,36 @@
     <FxCompile Include="shader\matcapVS.hlsl">
       <Filter>リソースファイル</Filter>
     </FxCompile>
+    <FxCompile Include="shader\laneStripPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\laneStripVS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\laserCutPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\laserCutVS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\PostFlashPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\lightBarPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\lightBarVS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\pianoPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\kosenjouCommon.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\kosenjouPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ChartObject.cpp">
@@ -376,6 +406,16 @@
     <ClCompile Include="Kosenjou.cpp">
       <Filter>ソースファイル\TitlePBR</Filter>
     </ClCompile>
+    <ClCompile Include="LaneStrips.cpp">
+      <Filter>ソースファイル\Lane</Filter>
+    </ClCompile>
+    <ClCompile Include="LaserCutMesh.cpp" />
+    <ClCompile Include="LaserCutFx.cpp" />
+    <ClCompile Include="PianoSynth.cpp" />
+    <ClCompile Include="MidiIn.cpp" />
+    <ClCompile Include="PianoIO.cpp" />
+    <ClCompile Include="LightBars.cpp" />
+    <ClCompile Include="GrandPiano.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ChartObject.h">
@@ -706,6 +746,21 @@
     <ClInclude Include="ProcMesh.h">
       <Filter>ヘッダーファイル\TitlePBR</Filter>
     </ClInclude>
+    <ClInclude Include="LaneStrips.h">
+      <Filter>ヘッダーファイル\Lane</Filter>
+    </ClInclude>
+    <ClInclude Include="LaneShow.h">
+      <Filter>ヘッダーファイル\Lane</Filter>
+    </ClInclude>
+    <ClInclude Include="LaserCut.h" />
+    <ClInclude Include="LaserCutMesh.h" />
+    <ClInclude Include="LaserCutFx.h" />
+    <ClInclude Include="tsf.h" />
+    <ClInclude Include="PianoSynth.h" />
+    <ClInclude Include="MidiIn.h" />
+    <ClInclude Include="PianoIO.h" />
+    <ClInclude Include="LightBars.h" />
+    <ClInclude Include="GrandPiano.h" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="ソースファイル">

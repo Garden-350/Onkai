@@ -187,6 +187,7 @@ void JudgeLineGuide::Draw(Camera* cam, const Frame& f)
 			{
 				float s = (Gimmick::Scroll(i, beatTime) - nowScroll[i]) / f.approachSeconds;	// 0=判定ライン, 1=奥の端, マイナス=判定ラインより手前
 				if (s > 1.0f) continue;
+				if (s > f.clip[i] + 0.0001f) continue;	//切ったところより先は描かない
 				if (s < -Gimmick::kBelowLimit || s > 1.0f) continue;
 
 				float fade = (1.0f - SmoothStep(0.7f, 1.0f, s)) * (0.4f + 0.6f * (1.0f - s));	//奥はふわっと、近いほどはっきり

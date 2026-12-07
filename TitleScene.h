@@ -3,11 +3,13 @@
 #include "Object.h"
 #include "sound.h"
 #include "TitleLake.h"
+#include "GrandPiano.h"	//丘の上のピアノ（12/7）
 
 class Texture2D;
 class TitleLake;
 class ScreenFade;
 class Kosenjou;
+class LightBars;
 class Sound;
 class TitleScene : public Scene
 {
@@ -24,11 +26,24 @@ private:
 	ScreenFade* m_Fade = nullptr;	//画面全体へのフェード
 	Kosenjou* m_Kosenjou = nullptr;	//古戦場のワンシーン（空・影・花）
 	float m_Elapsed = 0.0f;	//タイトルが始まってからの秒数
-	float m_SunYaw = 0.0f;		//太陽を手で動かした角度（A / D）
-	float m_SunPitch = 0.0f;	//（W / S）
 	float m_CamYaw = 0.0f, m_CamPitch = 0.0f;			//カメラを矢印キーでまわした角度（今）
 	float m_CamYawGoal = 0.0f, m_CamPitchGoal = 0.0f;	//（目標。今の角度がなめらかに追いつく）
 	std::vector<Texture2D*>m_Logo;	//タイトルのパーツ
+
+	//丘の上のピアノ（12/7）
+	GrandPiano m_Piano;					//ピアノ（Kosenjou の中で描く）
+	LightBars* m_Bars = nullptr;		//鍵盤から空へ伸びる光の柱
+	DirectX::SimpleMath::Vector3 m_CamEye, m_CamTarget;	//カメラ（丘の高さから決める）
+	bool m_PcKeyDown[256] = {};			//PC のキーで押している音（離した時に止めるため）
+	void UpdatePiano();					//PC のキーと MIDI 鍵盤 → 音・鍵盤・光の柱
+	void NoteOn(int note, float velocity01, bool playSound);
+	void NoteOff(int note, bool playSound);
+	//弾く人の目のカメラ
+	float m_PlayBlend = 0.0f;				//0 = 遠くから見る、1 = 弾く人の目
+	float m_LastPlayTime = -100.0f;			//最後に押した・離した時刻（m_Elapsed）
+	float m_FocusNote = 60.0f, m_FocusGoal = 60.0f;	//見る先を寄せる鍵盤（今・目標）
+	bool m_NoteDown[128] = {};				//今押している鍵盤
+	void PlayPose(DirectX::SimpleMath::Vector3& eye, DirectX::SimpleMath::Vector3& target) const;	//弾く人の目の場所と見る先
 
 	Texture2D* kai_in = nullptr;
 	Texture2D* kai_out = nullptr;
@@ -44,4 +59,3 @@ public:
 
 	void Update(); // 更新
 };
-

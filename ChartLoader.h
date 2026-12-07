@@ -3,6 +3,7 @@
 #include "LaneTrack.h"
 #include "CameraTrack.h"
 #include "Gimmick.h"
+#include "LaneShow.h"
 #include <string>
 #include <vector>
 
@@ -25,6 +26,7 @@ struct ChartLoadResult
 	std::vector<LaneTrack> tracks;	//レーンの区切り（常に6本）
 	std::vector<CameraKey> cameraKeys;
 	std::vector<GimmickEvent> gimmicks;
+	std::vector<LaneShow::Lane> lanes;	//レーンの動き。なければ空
 };
 
 // ============================================================

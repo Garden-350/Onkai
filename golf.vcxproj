@@ -160,6 +160,7 @@
     <ClCompile Include="FpsMeter.cpp" />
     <ClCompile Include="GameEvent.cpp" />
     <ClCompile Include="Gimmick.cpp" />
+    <ClCompile Include="GrandPiano.cpp" />
     <ClCompile Include="HexHpGauge.cpp" />
     <ClCompile Include="HitBurstFx.cpp" />
     <ClCompile Include="HitPillarEffect.cpp" />
@@ -172,10 +173,15 @@
     <ClCompile Include="Kosenjou.cpp" />
     <ClCompile Include="LakeGrass.cpp" />
     <ClCompile Include="LakeParticles.cpp" />
+    <ClCompile Include="LaneStrips.cpp" />
     <ClCompile Include="LaneTrack.cpp" />
+    <ClCompile Include="LaserCutFx.cpp" />
+    <ClCompile Include="LaserCutMesh.cpp" />
+    <ClCompile Include="LightBars.cpp" />
     <ClCompile Include="LongBeamRibbon.cpp" />
     <ClCompile Include="LongShield.cpp" />
     <ClCompile Include="MagicCircleTransitionEffect.cpp" />
+    <ClCompile Include="MidiIn.cpp" />
     <ClCompile Include="NoteMesh.cpp" />
     <ClCompile Include="NotePath.cpp" />
     <ClCompile Include="ChartLoader.cpp" />
@@ -185,6 +191,8 @@
     <ClCompile Include="Oto.cpp" />
     <ClCompile Include="OuterEdge.cpp" />
     <ClCompile Include="PauseOverlay.cpp" />
+    <ClCompile Include="PianoIO.cpp" />
+    <ClCompile Include="PianoSynth.cpp" />
     <ClCompile Include="PlayerSettings.cpp" />
     <ClCompile Include="ScreenEffects.cpp" />
     <ClCompile Include="HomingBeamSystem.cpp" />
@@ -258,6 +266,7 @@
     <ClInclude Include="FpsMeter.h" />
     <ClInclude Include="GameEvent.h" />
     <ClInclude Include="Gimmick.h" />
+    <ClInclude Include="GrandPiano.h" />
     <ClInclude Include="HexHpGauge.h" />
     <ClInclude Include="HitBurstFx.h" />
     <ClInclude Include="HitPillarEffect.h" />
@@ -272,10 +281,17 @@
     <ClInclude Include="LakeGrass.h" />
     <ClInclude Include="LakeParms.h" />
     <ClInclude Include="LakeParticles.h" />
+    <ClInclude Include="LaneShow.h" />
+    <ClInclude Include="LaneStrips.h" />
     <ClInclude Include="LaneTrack.h" />
+    <ClInclude Include="LaserCut.h" />
+    <ClInclude Include="LaserCutFx.h" />
+    <ClInclude Include="LaserCutMesh.h" />
+    <ClInclude Include="LightBars.h" />
     <ClInclude Include="LongBeamRibbon.h" />
     <ClInclude Include="LongShield.h" />
     <ClInclude Include="MagicCircleTransitionEffect.h" />
+    <ClInclude Include="MidiIn.h" />
     <ClInclude Include="NoteBehavior.h" />
     <ClInclude Include="NoteMesh.h" />
     <ClInclude Include="NotePath.h" />
@@ -286,6 +302,8 @@
     <ClInclude Include="Oto.h" />
     <ClInclude Include="OuterEdge.h" />
     <ClInclude Include="PauseOverlay.h" />
+    <ClInclude Include="PianoIO.h" />
+    <ClInclude Include="PianoSynth.h" />
     <ClInclude Include="PlayerSettings.h" />
     <ClInclude Include="ProcMesh.h" />
     <ClInclude Include="RibbonShapes.h" />
@@ -344,6 +362,7 @@
     <ClInclude Include="TitleLake.h" />
     <ClInclude Include="TitleScene.h" />
     <ClInclude Include="TraceNote.h" />
+    <ClInclude Include="tsf.h" />
     <ClInclude Include="utility.h" />
     <ClInclude Include="VertexBuffer.h" />
     <ClInclude Include="WeakPoint.h" />
@@ -400,6 +419,16 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
+    <FxCompile Include="shader\kosenjouCommon.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="shader\kosenjouPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
     <FxCompile Include="shader\lakeGrassPS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
@@ -422,6 +451,42 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\laneStripPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\laneStripVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\laserCutPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\laserCutVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\lightBarPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\lightBarVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="shader\longBeamPS.hlsl">
@@ -450,6 +515,18 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\pianoPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\PostFlashPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="shader\screenFadePS.hlsl">

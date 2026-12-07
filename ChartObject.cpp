@@ -266,6 +266,7 @@ void ChartObject::Init()
 
 	//敵が張るシールド
 	m_LongShield.Init();
+	m_LaneStrips.Init();
 	m_LongShield.SetOnCrack([this](int, int)
 		{
 			sound.Play(SOUND_MIRROR_BREAK_SMALL);	//ちょっと割れる音
@@ -474,6 +475,11 @@ bool ChartObject::LoadChart(const std::string& name)
 	//奥からくるノーツも動いた判定円から決めたいからkHighwayModeより前で実行
 	ApplyTrackJudgePositions(result.bpm, result.beatsPerBar);
 
+	//レーンの動き：判定円にずらしを足す・幕の後は奥
+	m_Lanes = result.lanes;
+	m_BaseCircles = m_JudgeCircles;
+	ApplyLaneShow(result.bpm, result.beatsPerBar);
+
 	if (kHighwayMode)
 	{
 		for (auto& note : m_Notes)
@@ -524,6 +530,9 @@ bool ChartObject::LoadChart(const std::string& name)
 		for (int i = 0; i < 6; i++) m_LaneTrackOffset[i].x = 0.0f;	// 横方向は捨てて、真っすぐ奥へ伸ばす
 		m_TrackApproachSeconds = (approachCount > 0) ? (float)(approachSum / approachCount) : 1.0f;
 	}
+
+
+	ApplyLaneRestores(result.bpm, result.beatsPerBar);	//短く切ったレーンを奥からに変わるところで元に戻す
 
 	//レーンの方向（上から横から）に合わせてノーツの出現位置を決め直す
 	//判定ガイドのトラックの向きは今まで通りにしたいのでその計算の後でやる
@@ -786,6 +795,14 @@ bool ChartObject::IsNoteVisible(const ChartNote& note) const
 {
 	float st = note.GetSpawnTime();
 	float et = note.IsLong() ? note.arrivalTime : note.time;
+
+	//レーンの動き
+	if (!m_Lanes.empty() && !note.IsFlick())
+	{
+		float clip = m_DrawMirror ? m_DrawMirror->clip : MainLaneState(note.lane, m_MusicTime).noteClip;
+		if (clip < 0.999f && 1.0f - Gimmick::Progress(note.lane, st, et, m_MusicTime) > clip) return false;
+	}
+
 	if (!note.IsLong() && !note.IsFlick())	//下から戻るはタップ（とタップの形で描く種類）だけ
 	{
 		bool visible = false;
@@ -1555,7 +1572,8 @@ void ChartObject::ApplyLaneDirections(float bpm, int beatsPerBar)
 		if (dir == LaneDir::Back) continue;	//奥からは今の出現位置をキープ
 
 		Vector3 judge = m_JudgeCircles[n.lane].GetPosition(n.time);	//届く瞬間の判定円
-		n.spawnPos = judge + LaneDirUtil::SpawnOffset(dir);
+		float rot = MainLaneState(n.lane, n.time).rot;	//レーンのかたむき
+		n.spawnPos = judge + LaneShow::RotZ(LaneDirUtil::SpawnOffset(dir), rot);
 		n.controlPoints.clear();	//まっすぐ降ってくる
 	}
 }
@@ -1921,12 +1939,39 @@ void ChartObject::Draw(Camera* cam)
 			gf.group[i] = (int)dir;
 			gf.laneColor[i] = GetLaneColor(i);
 			gf.laneGlow[i] = m_LaneGlow[i];
+			//レーンの動き：傾き・長さ・見え方
+			LaneShow::State ls = MainLaneState(i, m_MusicTime);
+			if (ls.curtainDone && dir == LaneDir::Top) ls.len = 0.0f;	//幕が開いた後奥に変わるまでださない
+			gf.trackOffset[i] = LaneShow::RotZ(gf.trackOffset[i], ls.rot);
+			gf.clip[i] = ls.len;	//拍の線は切ったところまで
+			gf.laneColor[i] = gf.laneColor[i] * ls.alpha;
 		}
 		gf.musicTime = m_MusicTime;
 		gf.bpm = m_Bpm;
 		gf.beatsPerBar = m_BeatsPerBar;
 		gf.approachSeconds = m_TrackApproachSeconds;
 		m_JudgeGuide.Draw(cam, gf);
+
+	}
+	//レーンに対する演出
+	std::vector<LaneMirror> LaneMirrors;
+	m_HeatSpots.clear();
+	if (!m_Lanes.empty())
+	{
+		LaneShowFrame lf = MakeLaneShowFrame(cam);
+		m_LaneStrips.Draw(m_Lanes, lf);
+		m_LaneStrips.MakeMirrors(m_Lanes, lf, LaneMirrors);
+		//陽炎（12/2）：熱い所を画⾯の場所にして、Game から PostFlashEffect へ渡す
+		const Matrix vp = cam->GetViewMatrix() * cam->GetProjectionMatrix();
+		for (const HeatSpot& h : m_LaneStrips.HeatSpots())
+		{
+			Vector4 c = Vector4::Transform(Vector4(h.pos.x, h.pos.y, h.pos.z, 1.0f), vp);
+			Vector4 e = Vector4::Transform(Vector4(h.pos.x, h.pos.y + h.radius, h.pos.z, 1.0f), vp);
+			if (c.w <= 1.0f || e.w <= 1.0f) continue;    //カメラのうしろ
+			float sx = c.x / c.w * 0.5f + 0.5f, sy = -c.y / c.w * 0.5f + 0.5f;
+			float ey = -e.y / e.w * 0.5f + 0.5f;
+			m_HeatSpots.push_back(Vector4(sx, sy, std::max(0.01f, std::fabs(ey - sy)), h.strength));
+		}
 	}
 
 
@@ -2002,12 +2047,14 @@ void ChartObject::Draw(Camera* cam)
 	auto noteVisual = [&](const ChartNote& note, const NoteLook& look, NoteDrawContext& out) -> bool
 		{
 			if (note.judged) return false;
+			if (m_DrawMirror && note.lane != m_DrawMirror->key) return false;	//増やしたレーンにはそのキーのノーツだけ
 			float st = note.GetSpawnTime();
 			float et = note.time;
 			if (!IsNoteVisible(note)) return false;	// 表示範囲外（速さの演出も考える）
 
 			Vector3 c = note.chargeShot ? Vector3(1.0f, 0.8f, 0.25f) : GetLaneColor(note.lane);
 			out.pos = NotePath::EvaluateNotePosition(note, m_MusicTime);	// Long ではない方
+			if (m_DrawMirror) out.pos = m_DrawMirror->Apply(out.pos);	//増やしたレーンへ移動
 			out.color = c + (Vector3(1.0f, 1.0f, 1.0f) - c) * look.whiteMix;	// 白を混ぜる
 			out.scale = m_NoteScale * look.scale;
 			out.musicTime = m_MusicTime;	// 足す
@@ -2015,75 +2062,88 @@ void ChartObject::Draw(Camera* cam)
 			return true;
 		};
 
-	// 自分の形を持つ種類（トレースなど）を先に描く
-	std::vector<const ChartNote*> drawnSelf;
-	for (auto& note : m_Notes)
-	{
-		NoteBehavior* behavior = NoteRegistry::Find(note.type);
-		if (!behavior) continue;
-		NoteDrawContext dc;
-		if (!noteVisual(note, behavior->Look(note), dc)) continue;
-		if (behavior->Draw(note, dc)) drawnSelf.push_back(&note);
-	}
 
-	//タップと、自分の形を持たない種類を、タップのモデルで描く
-	m_Shader.SetGPU();
-	m_MeshRenderer.BeforeDraw();
-	for (auto& note : m_Notes)
-	{
-		const NoteBehavior* behavior = NoteRegistry::Find(note.type);
-		if (!note.IsTap() && !behavior) continue;	// タップと登録されたノーツだけ
-		if (std::find(drawnSelf.begin(), drawnSelf.end(), &note) != drawnSelf.end()) continue;
-
-		NoteLook look = behavior ? behavior->Look(note) : NoteLook();
-		NoteDrawContext dx;
-		if (!noteVisual(note, look, dx)) continue;
-
-		// 本体
+	auto drawNoteBodies = [&]()
 		{
-			Matrix world = Matrix::CreateScale(dx.scale) * dx.rot * Matrix::CreateTranslation(dx.pos);
-			Renderer::SetWorldMatrix(&world);
-			for (size_t i = 0; i < m_Subsets.size(); i++)
+			// 自分の形を持つ種類（トレースなど）を先に描く
+			std::vector<const ChartNote*> drawnSelf;
+			for (auto& note : m_Notes)
 			{
-				m_Materials[m_Subsets[i].MaterialIdx]->SetDiffuse(
-					DirectX::XMFLOAT4(dx.color.x, dx.color.y, dx.color.z, 1.0f));
-				m_Materials[m_Subsets[i].MaterialIdx]->SetEmission(
-					DirectX::XMFLOAT4(dx.color.x, dx.color.y, dx.color.z, 1.0f));
-				m_Materials[m_Subsets[i].MaterialIdx]->Update();
-
-				m_Materials[m_Subsets[i].MaterialIdx]->SetGPU();
-				if (m_Materials[m_Subsets[i].MaterialIdx]->isTextureEnable())
-					m_Textures[m_Subsets[i].MaterialIdx]->SetGPU();
-
-				m_MeshRenderer.DrawSubset(
-					m_Subsets[i].IndexNum,
-					m_Subsets[i].IndexBase,
-					m_Subsets[i].VertexBase);
+				NoteBehavior* behavior = NoteRegistry::Find(note.type);
+				if (!behavior) continue;
+				NoteDrawContext dc;
+				if (!noteVisual(note, behavior->Look(note), dc)) continue;
+				if (behavior->Draw(note, dc)) drawnSelf.push_back(&note);
 			}
-		}
 
-		// グロー（本体より大きく、光だけを足して描く）
-		//{
-		//	Renderer::SetBlendState(BS_ADDITIVE);
-		//	Matrix world = Matrix::CreateScale(dx.scale * 1.6f) * Matrix::CreateTranslation(dx.pos);	// ← pos を dx.pos に
-		//	Renderer::SetWorldMatrix(&world);
+			//タップと、自分の形を持たない種類を、タップのモデルで描く
+			m_Shader.SetGPU();
+			m_MeshRenderer.BeforeDraw();
+			for (auto& note : m_Notes)
+			{
+				const NoteBehavior* behavior = NoteRegistry::Find(note.type);
+				if (!note.IsTap() && !behavior) continue;	// タップと登録されたノーツだけ
+				if (std::find(drawnSelf.begin(), drawnSelf.end(), &note) != drawnSelf.end()) continue;
 
-		//	for (size_t i = 0; i < m_Subsets.size(); i++)
-		//	{
-		//		m_Materials[m_Subsets[i].MaterialIdx]->SetDiffuse(
-		//			DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 1.0f));	// 光源反射なし
-		//		m_Materials[m_Subsets[i].MaterialIdx]->SetEmission(
-		//			DirectX::XMFLOAT4(dx.color.x * 0.5f, dx.color.y * 0.5f, dx.color.z * 0.5f, 1.0f));	// ← laneColor を dx.color に
-		//		m_Materials[m_Subsets[i].MaterialIdx]->Update();
-		//		m_Materials[m_Subsets[i].MaterialIdx]->SetGPU();
-		//		m_MeshRenderer.DrawSubset(
-		//			m_Subsets[i].IndexNum,
-		//			m_Subsets[i].IndexBase,
-		//			m_Subsets[i].VertexBase);
-		//	}
-		//	Renderer::SetBlendState(BS_NONE);
-		//}
+				NoteLook look = behavior ? behavior->Look(note) : NoteLook();
+				NoteDrawContext dx;
+				if (!noteVisual(note, look, dx)) continue;
+
+				// 本体
+				{
+					Matrix world = Matrix::CreateScale(dx.scale) * dx.rot * Matrix::CreateTranslation(dx.pos);
+					Renderer::SetWorldMatrix(&world);
+					for (size_t i = 0; i < m_Subsets.size(); i++)
+					{
+						m_Materials[m_Subsets[i].MaterialIdx]->SetDiffuse(
+							DirectX::XMFLOAT4(dx.color.x, dx.color.y, dx.color.z, 1.0f));
+						m_Materials[m_Subsets[i].MaterialIdx]->SetEmission(
+							DirectX::XMFLOAT4(dx.color.x, dx.color.y, dx.color.z, 1.0f));
+						m_Materials[m_Subsets[i].MaterialIdx]->Update();
+
+						m_Materials[m_Subsets[i].MaterialIdx]->SetGPU();
+						if (m_Materials[m_Subsets[i].MaterialIdx]->isTextureEnable())
+							m_Textures[m_Subsets[i].MaterialIdx]->SetGPU();
+
+						m_MeshRenderer.DrawSubset(
+							m_Subsets[i].IndexNum,
+							m_Subsets[i].IndexBase,
+							m_Subsets[i].VertexBase);
+					}
+				}
+
+				// グロー（本体より大きく、光だけを足して描く）
+				//{
+				//	Renderer::SetBlendState(BS_ADDITIVE);
+				//	Matrix world = Matrix::CreateScale(dx.scale * 1.6f) * Matrix::CreateTranslation(dx.pos);	// ← pos を dx.pos に
+				//	Renderer::SetWorldMatrix(&world);
+
+				//	for (size_t i = 0; i < m_Subsets.size(); i++)
+				//	{
+				//		m_Materials[m_Subsets[i].MaterialIdx]->SetDiffuse(
+				//			DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 1.0f));	// 光源反射なし
+				//		m_Materials[m_Subsets[i].MaterialIdx]->SetEmission(
+				//			DirectX::XMFLOAT4(dx.color.x * 0.5f, dx.color.y * 0.5f, dx.color.z * 0.5f, 1.0f));	// ← laneColor を dx.color に
+				//		m_Materials[m_Subsets[i].MaterialIdx]->Update();
+				//		m_Materials[m_Subsets[i].MaterialIdx]->SetGPU();
+				//		m_MeshRenderer.DrawSubset(
+				//			m_Subsets[i].IndexNum,
+				//			m_Subsets[i].IndexBase,
+				//			m_Subsets[i].VertexBase);
+				//	}
+				//	Renderer::SetBlendState(BS_NONE);
+				//}
+			}
+		};
+	drawNoteBodies();
+	//増やしたレーンにも同じノーツを描画。判定は元のレーンにあるのだけ。見た目だけ増えるだけ
+	for (const LaneMirror& mr : LaneMirrors)
+	{
+		m_DrawMirror = &mr;
+		drawNoteBodies();
 	}
+	m_DrawMirror = nullptr;
+
 
 	Renderer::SetBlendState(BS_ADDITIVE);
 	for (auto& p : m_TapAuraParticles)
@@ -2219,6 +2279,191 @@ void ChartObject::Draw(Camera* cam)
 	m_SpGauge.Draw(cam);
 	m_ScoreDisplay.Draw(cam);
 	cam->SetCamera(0);
+}
+
+//元からのレーンのt秒の様子。何も置いてなかったら通常運転
+LaneShow::State ChartObject::MainLaneState(int key, float t) const
+{
+	for (const auto& l : m_Lanes)
+		if (!l.IsCopy() && l.key == key) return LaneShow::Evaluate(l, t);
+	return LaneShow::State();
+}
+
+//譜面を読んだ時に一回実行
+//元のレーンからのずらしを判定円のキーフレームに細かく打ち直す
+//判定円を使っているところが動く
+//幕開け演出は開き終わった次の小節から奥からに変更
+void ChartObject::ApplyLaneShow(float bpm, int beatsPerBar)
+{
+	if (m_Lanes.empty()) return;
+	const float bar = ((bpm > 0.0f) ? 60.0f / bpm : 0.5f) * (float)beatsPerBar;
+	auto measureFrom = [&](float t) {return (int)std::ceil((t - m_Offset) / bar - 0.001f) + 1; };
+
+	for (const auto& l : m_Lanes)
+	{
+		if (l.key < 0 || l.key >= (int)m_JudgeCircles.size()) continue;
+
+		//ずらしを判定円へ
+		if (!l.IsCopy() && (!l.ch[LaneShow::X].keys.empty() || !l.ch[LaneShow::Y].keys.empty()))
+		{
+			const ChartJudgeCircle base = m_JudgeCircles[l.key];
+			std::vector<float> times;
+			for (const auto& k : base.keyframe) times.push_back(k.time);
+			for (int c : {(int)LaneShow::X, (int)LaneShow::Y})
+			{
+				const auto& ks = l.ch[c].keys;
+				for (size_t i = 0; i < ks.size(); i++)
+				{
+					times.push_back(ks[i].time);
+					if (ks[i].ease == LaneShow::Ease::Step) times.push_back(ks[i].time - 0.0005f);	//パッと変える前
+					if (i + 1 < ks.size())
+						for (float t = ks[i].time; t < ks[i + 1].time; t += 1.0f / 30.0f) times.push_back(t);
+				}
+			}
+			std::sort(times.begin(), times.end());
+			times.erase(std::unique(times.begin(), times.end(), [](float a, float b) { return std::fabs(a - b) < 0.0002f; }), times.end());
+
+			std::vector<ChartCircleKeyframe> keys;
+			for (float t : times)
+			{
+				Vector3 p = base.GetPosition(t);
+				LaneShow::State s = LaneShow::Evaluate(l, t);
+				ChartCircleKeyframe k;
+				k.time = t;
+				k.x = p.x + s.x;
+				k.y = p.y + s.y;
+				k.z = p.z;
+				keys.push_back(k);
+			}
+			if (!keys.empty()) m_JudgeCircles[l.key].keyframe = keys;
+		}
+
+		//幕：開き終わったら次の小節から奥からに変更（同じ小節に書いてある向きは上書き）
+		if (l.key < (int)m_Tracks.size())
+		{
+			for (const auto& c : l.cuts)
+			{
+				if (c.mode != LaneShow::CutMode::Curtain) continue;
+				int m = std::max(1, measureFrom(c.time + LaneShow::kCurtainOpen));
+				auto& secs = m_Tracks[l.key].sections;
+				secs.erase(std::remove_if(secs.begin(), secs.end(), [m](const TrackSection& s) { return s.fromMeasure == m; }), secs.end());
+				TrackSection sec;
+				sec.fromMeasure = m;
+				sec.dir = LaneDir::Back;
+				secs.push_back(sec);
+				std::sort(secs.begin(), secs.end(), [](const TrackSection& a, const TrackSection& b) { return a.fromMeasure < b.fromMeasure; });
+			}
+		}
+	}
+}
+
+//LaneStripsに渡す今のフレームの情報
+LaneShowFrame ChartObject::MakeLaneShowFrame(Camera* cam) const
+{
+	LaneShowFrame f;
+	f.musicTime = m_MusicTime;
+	f.camPos = cam->GetPosition();
+	const float highSpeed = Game::GetInstance()->GetHighSpeed();
+	f.baseJudge = [this](int key)
+		{
+			const auto& circles = m_BaseCircles.empty() ? m_JudgeCircles : m_BaseCircles;
+			return (key >= 0 && key < (int)circles.size()) ? circles[key].GetPosition(m_MusicTime) : Vector3::Zero;
+		};
+	f.trackOffset = [this, highSpeed](int key)
+		{
+			LaneDir dir = LaneDirAt(key, m_MusicTime);
+			return (dir == LaneDir::Back ? m_LaneTrackOffset[key] : LaneDirUtil::SpawnOffset(dir)) * highSpeed;
+		};
+	f.color = [this](int key) { return GetLaneColor(key); };
+	f.isTop = [this](int key) { return LaneDirAt(key, m_MusicTime) == LaneDir::Top; };
+
+	//レーザー：時刻付き。落ちる部分は切り離した瞬間の形を使う
+	f.baseJudgeAt = [this](int key, float t)
+		{
+			const auto& circles = m_BaseCircles.empty() ? m_JudgeCircles : m_BaseCircles;
+			return (key >= 0 && key < (int)circles.size()) ? circles[key].GetPosition(t) : Vector3::Zero;
+		};
+	f.trackOffsetAt = [this, highSpeed](int key, float t)
+		{
+			LaneDir dir = LaneDirAt(key, t);
+			return (dir == LaneDir::Back ? m_LaneTrackOffset[key] : LaneDirUtil::SpawnOffset(dir)) * highSpeed;
+		};
+	//幅の半分：JudgeLineGuide の拍の線と同じ（同じ向きで隣り合うレーンの判定円の間かく）
+	f.halfWidthAt = [this](int key, float t)
+		{
+			const int n = (int)m_JudgeCircles.size();
+			if (key < 0 || key >= n) return Vector3(45.0f, 0.0f, 0.0f);
+			const LaneDir d = LaneDirAt(key, t);
+			const int prev = (key > 0 && LaneDirAt(key - 1, t) == d) ? key - 1 : key;
+			const int next = (key < n - 1 && LaneDirAt(key + 1, t) == d) ? key + 1 : key;
+			Vector3 dv = m_JudgeCircles[next].GetPosition(t) - m_JudgeCircles[prev].GetPosition(t);
+			const float steps = (float)(next - prev), len = dv.Length();
+			if (len < 0.001f || steps < 1.0f)
+			{
+				Vector3 lat = LaneDirUtil::Lateral(d);
+				if (lat.LengthSquared() < 0.5f) lat = Vector3(1.0f, 0.0f, 0.0f);
+				return lat * 45.0f;
+			}
+			return dv / len * (len / steps * 0.5f);
+		};
+	//拍の線：JudgeLineGuide と同じ場所・太さ・明るさ（落ちる部分に乗せる）
+	f.beats = [this](int key, float t, std::vector<BeatMark>& out)
+		{
+			out.clear();
+			if (m_Bpm <= 0.0f || m_TrackApproachSeconds <= 0.01f) return;
+			const float spb = 60.0f / m_Bpm;
+			const float nowScroll = Gimmick::Scroll(key, t);
+			const long long k0 = (long long)ceilf(t / spb);
+			for (long long k = k0; k <= k0 + 64; k++)
+			{
+				const float bt = (float)k * spb;
+				bool isBar = false;
+				if (m_BeatsPerBar > 0)
+				{
+					long long m = k % m_BeatsPerBar;
+					if (m < 0) m += m_BeatsPerBar;
+					isBar = (m == 0);
+				}
+				const float s = (Gimmick::Scroll(key, bt) - nowScroll) / m_TrackApproachSeconds;
+				if (s > 1.0f || s < -Gimmick::kBelowLimit) continue;
+				float x = std::clamp((s - 0.7f) / 0.3f, 0.0f, 1.0f);
+				float fade = (1.0f - x * x * (3.0f - 2.0f * x)) * (0.4f + 0.6f * (1.0f - s));
+				if (s < 0.0f)
+				{
+					float y = std::clamp((s + Gimmick::kBelowLimit) / Gimmick::kBelowLimit, 0.0f, 1.0f);
+					fade = y * y * (3.0f - 2.0f * y);
+				}
+				BeatMark mk;
+				mk.s = s;
+				mk.width = isBar ? 9.0f : 4.0f;
+				mk.intensity = (isBar ? 0.9f : 0.45f) * fade;
+				out.push_back(mk);
+			}
+		};
+	return f;
+}
+
+void ChartObject::ApplyLaneRestores(float bpm, int beatsPerBar)
+{
+	const float bar = ((bpm > 0.0f) ? 60.0f / bpm : 0.5f) * (float)beatsPerBar;
+	for (auto& l : m_Lanes)
+	{
+		if (l.key < 0 || l.key >= (int)m_Tracks.size()) continue;
+		for (auto& c : l.cuts)
+		{
+			c.restoreAt = -1.0f;
+			if (c.mode != LaneShow::CutMode::Short) continue;
+			if (LaneDirAt(l.key, c.time) == LaneDir::Back) continue;	//もう奥からなら戻さない
+			for (const TrackSection& s : m_Tracks[l.key].sections)
+			{
+				if (s.dir != LaneDir::Back) continue;
+				const float ts = m_Offset + (float)(s.fromMeasure - 1) * bar;
+				if (ts <= c.time) continue;
+				c.restoreAt = std::max(c.time + 0.3f, ts - m_TrackApproachSeconds - LaneShow::kRegrow);
+				break;
+			}
+		}
+	}
 }
 
 // ============================================================

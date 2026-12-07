@@ -69,6 +69,7 @@ float4 main(in KS_PS_IN input) : SV_Target
         float pd = length(toP);
         float att = saturate(1.0f - pd / PointPos[pi].w);
         att *= att;
+        att *= SpotK(pi, toP / max(pd, 0.001f));    //スポットライト
         float pndl = saturate(dot(N, toP / max(pd, 0.001f)) * 0.75f + 0.25f);
         color += albedo * PointColor[pi].rgb * (att * pndl);
     }

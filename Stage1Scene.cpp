@@ -19,6 +19,8 @@
 #include "SongIntro.h"
 #include "JudgeSquareFx.h"
 #include "TestPlay.h"
+#include "MidiLanes.h"
+#include "MidiKeyboardIntro.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -126,6 +128,15 @@ void Stage1Scene::Init()
 
 	//Game::GetInstance()->GetCamera()->SetWorldOffset(0.0f,
 	//	DirectX::XMConvertToRadians(0.0f), 0.0f);	//確認用
+
+	const bool midi = Game::GetInstance()->IsMidiMode() && !Game::GetInstance()->IsAutoMode();
+	MidiLanes::SetActive(midi);
+	if (midi)
+	{
+		MidiKeyboardIntro* kb = Game::GetInstance()->AddObject<MidiKeyboardIntro>();	//一番手前に描くので最後
+		kb->Play();
+		m_MySceneObjects.emplace_back(kb);
+	}
 }
 
 
@@ -209,6 +220,7 @@ void Stage1Scene::Update()
 // 終了処理
 void Stage1Scene::Uninit()
 {
+	MidiLanes::SetActive(false);
 	//イベントの初期化
 	GameEvent::ClearAll();
 	// このシーンのオブジェクトを削除する

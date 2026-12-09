@@ -177,11 +177,14 @@
     <ClCompile Include="LaneTrack.cpp" />
     <ClCompile Include="LaserCutFx.cpp" />
     <ClCompile Include="LaserCutMesh.cpp" />
+    <ClCompile Include="LicenseScene.cpp" />
     <ClCompile Include="LightBars.cpp" />
     <ClCompile Include="LongBeamRibbon.cpp" />
     <ClCompile Include="LongShield.cpp" />
     <ClCompile Include="MagicCircleTransitionEffect.cpp" />
     <ClCompile Include="MidiIn.cpp" />
+    <ClCompile Include="MidiKeyboardIntro.cpp" />
+    <ClCompile Include="MidiLanes.cpp" />
     <ClCompile Include="NoteMesh.cpp" />
     <ClCompile Include="NotePath.cpp" />
     <ClCompile Include="ChartLoader.cpp" />
@@ -191,6 +194,7 @@
     <ClCompile Include="Oto.cpp" />
     <ClCompile Include="OuterEdge.cpp" />
     <ClCompile Include="PauseOverlay.cpp" />
+    <ClCompile Include="PetalStorm.cpp" />
     <ClCompile Include="PianoIO.cpp" />
     <ClCompile Include="PianoSynth.cpp" />
     <ClCompile Include="PlayerSettings.cpp" />
@@ -233,9 +237,12 @@
     <ClCompile Include="StageBackdrop.cpp" />
     <ClCompile Include="StaticMesh.cpp" />
     <ClCompile Include="stb_image.cpp" />
+    <ClCompile Include="SunBeams.cpp" />
     <ClCompile Include="TestCube.cpp" />
     <ClCompile Include="TestModel.cpp" />
     <ClCompile Include="TestPlane.cpp" />
+    <ClCompile Include="TextSprite.cpp" />
+    <ClCompile Include="TextTexture.cpp" />
     <ClCompile Include="Texture.cpp" />
     <ClCompile Include="Texture2D.cpp" />
     <ClCompile Include="TitleLake.cpp" />
@@ -287,11 +294,14 @@
     <ClInclude Include="LaserCut.h" />
     <ClInclude Include="LaserCutFx.h" />
     <ClInclude Include="LaserCutMesh.h" />
+    <ClInclude Include="LicenseScene.h" />
     <ClInclude Include="LightBars.h" />
     <ClInclude Include="LongBeamRibbon.h" />
     <ClInclude Include="LongShield.h" />
     <ClInclude Include="MagicCircleTransitionEffect.h" />
     <ClInclude Include="MidiIn.h" />
+    <ClInclude Include="MidiKeyboardIntro.h" />
+    <ClInclude Include="MidiLanes.h" />
     <ClInclude Include="NoteBehavior.h" />
     <ClInclude Include="NoteMesh.h" />
     <ClInclude Include="NotePath.h" />
@@ -302,6 +312,7 @@
     <ClInclude Include="Oto.h" />
     <ClInclude Include="OuterEdge.h" />
     <ClInclude Include="PauseOverlay.h" />
+    <ClInclude Include="PetalStorm.h" />
     <ClInclude Include="PianoIO.h" />
     <ClInclude Include="PianoSynth.h" />
     <ClInclude Include="PlayerSettings.h" />
@@ -353,10 +364,13 @@
     <ClInclude Include="StageBackdrop.h" />
     <ClInclude Include="StaticMesh.h" />
     <ClInclude Include="stb_image.h" />
+    <ClInclude Include="SunBeams.h" />
     <ClInclude Include="TestCube.h" />
     <ClInclude Include="TestModel.h" />
     <ClInclude Include="TestPlane.h" />
     <ClInclude Include="TestPlay.h" />
+    <ClInclude Include="TextSprite.h" />
+    <ClInclude Include="TextTexture.h" />
     <ClInclude Include="Texture.h" />
     <ClInclude Include="Texture2D.h" />
     <ClInclude Include="TitleLake.h" />
@@ -412,6 +426,12 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="shader\flatColorPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="shader\judgeGuidePS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
@@ -517,6 +537,12 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
+    <FxCompile Include="shader\petalPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
     <FxCompile Include="shader\pianoPS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
@@ -542,6 +568,12 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="shader\spotlightPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\textSpritePS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>

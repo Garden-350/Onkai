@@ -18,19 +18,27 @@ bool PianoIO::Init(const char* sf2Path)
 	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	m_ComInit = SUCCEEDED(hr);
 
+	m_Synth.Connect(&m_Midi);	//鍵盤の音は音のスレッドで直接鳴らす
 	if (SUCCEEDED(XAudio2Create(&m_XAudio, 0, XAUDIO2_DEFAULT_PROCESSOR)) &&
 		SUCCEEDED(m_XAudio->CreateMasteringVoice(&m_Master)))
 	{
-		m_SoundOk = m_Synth.Init(m_XAudio, m_Master, sf2Path);
-		if (!m_SoundOk) OutputDebugStringA("[PianoIO] ピアノの音のファイルが読めません（assets/sound/piano.sf2）\n");
+		//SF2は裏で読む
+		const std::string path = sf2Path;
+		m_Loader = std::thread([this, path]()
+			{
+				m_Midi.ForSound().Clear();	//読んでいる間に押された分は破棄
+				const bool ok = m_Synth.Init(m_XAudio, m_Master, path.c_str());
+				if (!ok) OutputDebugStringA("[PianoIO] ピアノの音のファイルが読めません（assets/sound/piano.sf2）\n");
+				m_SoundOk = ok;
+			});
 	}
-	m_Synth.Connect(&m_Midi);	//鍵盤の音は音のスレッドで直接鳴らす
-	return m_SoundOk;
+	return true;
 }
 
 void PianoIO::Uninit()
 {
 	if (!m_Init) return;
+	if (m_Loader.joinable()) m_Loader.join();	//読んでいる途中なら読み終わるのを待つ
 	m_Midi.Close();
 	m_Synth.Connect(nullptr);
 	m_Synth.Uninit();
@@ -38,7 +46,7 @@ void PianoIO::Uninit()
 	if (m_XAudio) { m_XAudio->Release(); m_XAudio = nullptr; }
 	if (m_ComInit) { CoUninitialize(); m_ComInit = false; }
 	m_SoundOk = false;
-	m_Init = false;
+	//m_Init = false;
 }
 
 void PianoIO::Update()
@@ -53,7 +61,7 @@ void PianoIO::Update()
 		if (!m_Midi.StillConnected())
 		{
 			m_Midi.Close();
-			if (m_SoundOk) m_Synth.Post(0x80, 123, 0);	//鳴りっぱなしにならないように全止め
+			if (m_SoundOk) m_Synth.Post(0xB0, 123, 0);	//鳴りっぱなしにならないように全止め
 			OutputDebugStringA("[PianoIO] MIDI 鍵盤が抜けました\n");
 		}
 	}

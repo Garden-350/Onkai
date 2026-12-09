@@ -7,6 +7,7 @@
 #include "SelectScene.h"
 #include "Stage1Scene.h"
 #include "ResultScene.h"
+#include "LicenseScene.h"
 #include "Note.h"
 #include "PostFlashEffect.h"
 #include "ResultData.h"
@@ -17,7 +18,8 @@ enum SceneName {
 	TITLE,
 	SELECT,
 	STAGE1,
-	RESULT
+	RESULT,
+	LICENSE,
 };
 
 
@@ -51,6 +53,7 @@ private:
 	bool m_AutoMode = false;
 	bool m_NoiseMode = false;
 	bool m_Paused = false;
+	bool m_MidiMode = false;
 	std::chrono::steady_clock::time_point m_PauseStartClock{};
 	float m_HighSpeed = 1.0f;
 
@@ -68,6 +71,8 @@ public:
 
 	static void SetAutoMode(bool enable) { m_Instance->m_AutoMode = enable; }
 	bool IsAutoMode() { return m_Instance->m_AutoMode; }
+	void SetMidiMode(bool on) { m_MidiMode = on; }
+	bool IsMidiMode() const { return m_MidiMode; }
 
 	static void SetNoiseMode(bool enable) { m_Instance->m_NoiseMode = enable; }
 	bool IsNoiseMode() { return m_Instance->m_NoiseMode; }

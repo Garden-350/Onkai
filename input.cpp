@@ -1,4 +1,5 @@
 #include "input.h"
+#include "MidiLanes.h"
 
 Input* Input::m_Instance = {};
 
@@ -18,6 +19,7 @@ void Input::Update()
 
 	//キー入力を更新
 	BOOL hr = GetKeyboardState(m_Instance->keyState);
+	MidiLanes::Apply(m_Instance->keyState, m_Instance->keyState_old);
 
 	//コントローラー入力を更新(XInput)
 	XInputGetState(0, &(m_Instance->controllerState));

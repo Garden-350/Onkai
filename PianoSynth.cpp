@@ -61,7 +61,7 @@ void STDMETHODCALLTYPE PianoSynth::OnBufferEnd(void* context)
 void PianoSynth::RenderAndSubmit(int index)
 {
 	MidiEvent e;
-	if (m_In) while (m_In->ForSound().Pop(e)) Apply(e);	//鍵盤から届いた分（ブロックの頭でまとめて。ずれは最大 1 ブロック）
+	if (m_In) while (m_In->ForSound().Pop(e)) { if (m_Thru.load() || !e.IsNoteOn()) Apply(e); }	//鍵盤から届いた分（ブロックの頭でまとめて。ずれは最大 1 ブロック）
 	while (m_Posted.Pop(e)) Apply(e);
 
 	std::vector<float>& buf = m_Buf[index];

@@ -40,8 +40,11 @@ private:
 	Texture2D* m_AutoTexture = nullptr;
 	Texture2D* m_Noise = nullptr;
 	Texture2D* m_AutoButton = nullptr;
+	Texture2D* m_MidiTexture = nullptr;
+	Texture2D* m_MidiButton = nullptr;
 	bool m_AutoModeSelected = false;
 	bool m_NoiseModeSelected = true;
+	bool m_MidiModeSelected = false;
 
 	//矢印（TAB が無い方の行に出す）
 	Texture2D* m_OptionArrow = nullptr;
@@ -63,7 +66,7 @@ private:
 	//TABのテクスチャ
 	Texture2D* m_Tab = nullptr;
 
-	static constexpr int   kOptionCount = 2;
+	static constexpr int   kOptionCount = 3;
 	static constexpr float kOptionLabelX = 500.0f;		//文字（automode / noisemode）の中心X
 	static constexpr float kOptionButtonX = 430.0f;		//ON/OFF の中心X
 	static constexpr float kOptionRowY0 = 170.0f;		//1行目（オート）の真ん中の高さ

@@ -52,9 +52,9 @@ void Player::Update()
 	const float deltaTime = std::chrono::duration<float>(nowClock - m_LastUpdateClock).count();
 	m_LastUpdateClock = nowClock;
 
-	if (GetAsyncKeyState('S') & 0x8000 || GetAsyncKeyState('D') & 0x8000 || GetAsyncKeyState('F') & 0x8000)
+	if (Input::GetKeyPress('S') || Input::GetKeyPress('D') || Input::GetKeyPress('F'))
 		m_Side = -1;
-	else if (GetAsyncKeyState('J') & 0x8000 || GetAsyncKeyState('K') & 0x8000 || GetAsyncKeyState('L') & 0x8000)
+	else if (Input::GetKeyPress('J') || Input::GetKeyPress('K') || Input::GetKeyPress('L'))
 		m_Side = 1;
 	else
 		m_Side = 0;

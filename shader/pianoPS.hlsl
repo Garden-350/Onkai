@@ -5,7 +5,7 @@ SamplerComparisonState ShadowSmp : register(s1);
 
 static const float PI = 3.14159265f;
 static const float kMeterInv = 1.0f / 55.0f; // 1 ユニットが何 m か（指のあとの模様の細かさ用）
-static const float kSkyReflect = 2.5f; // 黒い塗りに映る空の明るさ（夜空はとても暗いので少し持ち上げる）
+static const float kSkyReflect = 1.0f; // 黒い塗りに映る空の明るさ（夜空はとても暗いので少し持ち上げる）
 
 // ---- 影（kosenjouPS.hlsl と同じ） ----
 static const float2 kPoisson[12] =
@@ -163,10 +163,11 @@ float4 main(in KS_PS_IN input) : SV_Target
     float groundAO = lerp(1.0f, lerp(0.45f, 1.0f, saturate(heightFromGround / 45.0f)), Material.Ambient.w);
     float3 ambient = lerp(GroundAmbient.rgb, SkyAmbient.rgb, N.y * 0.5f + 0.5f) * groundAO;
     float3 R = reflect(-V, N);
+    float spec0cc = saturate(1.0f + N.y * 1.2f) * groundAO;
     float2 ab = EnvBRDFApprox(NoV, rough);
-    float3 env = albedo * ambient + SkyAt(R, rough) * (f0 * ab.x + ab.y) * groundAO;
+    float env = albedo * ambient + SkyAt(R, rough) * (f0 * ab.x + ab.y) * spec0cc;
     float Fc = F_Schlick1(0.04f, NoV) * coat;
-    env = env * (1.0f - Fc) + SkyAt(R, coatRough) * Fc; // 透明な塗りに、月と空がくっきり映る
+    env = env * (1.0f - Fc) + SkyAt(R, coatRough) * Fc * spec0cc;
     color += env;
 
     // かすみ（kosenjouPS と同じ）

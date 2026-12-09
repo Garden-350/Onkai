@@ -3,7 +3,8 @@
 #include "Object.h"
 #include "sound.h"
 #include "TitleLake.h"
-#include "GrandPiano.h"	//丘の上のピアノ（12/7）
+#include "GrandPiano.h"	//丘の上のピアノ
+#include "PetalStorm.h"
 
 class Texture2D;
 class TitleLake;
@@ -11,6 +12,7 @@ class ScreenFade;
 class Kosenjou;
 class LightBars;
 class Sound;
+class TextSprite;
 class TitleScene : public Scene
 {
 private:
@@ -30,7 +32,6 @@ private:
 	float m_CamYawGoal = 0.0f, m_CamPitchGoal = 0.0f;	//（目標。今の角度がなめらかに追いつく）
 	std::vector<Texture2D*>m_Logo;	//タイトルのパーツ
 
-	//丘の上のピアノ（12/7）
 	GrandPiano m_Piano;					//ピアノ（Kosenjou の中で描く）
 	LightBars* m_Bars = nullptr;		//鍵盤から空へ伸びる光の柱
 	DirectX::SimpleMath::Vector3 m_CamEye, m_CamTarget;	//カメラ（丘の高さから決める）
@@ -44,6 +45,17 @@ private:
 	float m_FocusNote = 60.0f, m_FocusGoal = 60.0f;	//見る先を寄せる鍵盤（今・目標）
 	bool m_NoteDown[128] = {};				//今押している鍵盤
 	void PlayPose(DirectX::SimpleMath::Vector3& eye, DirectX::SimpleMath::Vector3& target) const;	//弾く人の目の場所と見る先
+
+	//SunBeams* m_Beams = nullptr;			//朝日の光の筋
+	PetalStorm* m_Petals = nullptr;		//Enter（スタート）の花吹雪
+	TextSprite* m_MenuStart = nullptr;		//メニュー「スタート」
+	TextSprite* m_MenuLicense = nullptr;	//メニュー「ライセンス」
+	TextSprite* m_MenuCursor = nullptr;	//えらんでいる方の左の印
+	TextSprite* m_KeyHint = nullptr;		//下の操作の説明
+	int m_Menu = 0;						//0 = スタート、1 = ライセンス
+	int m_NextScene = 0;				//Enter のあとに行くシーン（SceneName）
+	float m_LeaveTime = 0.0f;			//Enter を押してからの秒
+	void UpdateMenu(float alpha);		//メニューを並べる（alpha：全体の濃さ）
 
 	Texture2D* kai_in = nullptr;
 	Texture2D* kai_out = nullptr;

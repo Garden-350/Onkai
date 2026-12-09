@@ -121,6 +121,15 @@
     <FxCompile Include="shader\kosenjouPS.hlsl">
       <Filter>リソースファイル</Filter>
     </FxCompile>
+    <FxCompile Include="shader\flatColorPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\textSpritePS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\petalPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ChartObject.cpp">
@@ -387,7 +396,6 @@
     <ClCompile Include="FpsMeter.cpp">
       <Filter>ソースファイル\FPS</Filter>
     </ClCompile>
-    <ClCompile Include="Oto.cpp" />
     <ClCompile Include="PlayerSettings.cpp">
       <Filter>ソースファイル\Appli</Filter>
     </ClCompile>
@@ -409,13 +417,47 @@
     <ClCompile Include="LaneStrips.cpp">
       <Filter>ソースファイル\Lane</Filter>
     </ClCompile>
-    <ClCompile Include="LaserCutMesh.cpp" />
-    <ClCompile Include="LaserCutFx.cpp" />
-    <ClCompile Include="PianoSynth.cpp" />
-    <ClCompile Include="MidiIn.cpp" />
-    <ClCompile Include="PianoIO.cpp" />
-    <ClCompile Include="LightBars.cpp" />
-    <ClCompile Include="GrandPiano.cpp" />
+    <ClCompile Include="LaserCutFx.cpp">
+      <Filter>ソースファイル\Particle</Filter>
+    </ClCompile>
+    <ClCompile Include="LaserCutMesh.cpp">
+      <Filter>ソースファイル\Event</Filter>
+    </ClCompile>
+    <ClCompile Include="GrandPiano.cpp">
+      <Filter>ソースファイル\Piano&amp;midi</Filter>
+    </ClCompile>
+    <ClCompile Include="LightBars.cpp">
+      <Filter>ソースファイル\Piano&amp;midi</Filter>
+    </ClCompile>
+    <ClCompile Include="MidiIn.cpp">
+      <Filter>ソースファイル\Piano&amp;midi</Filter>
+    </ClCompile>
+    <ClCompile Include="MidiKeyboardIntro.cpp">
+      <Filter>ソースファイル\Piano&amp;midi</Filter>
+    </ClCompile>
+    <ClCompile Include="MidiLanes.cpp">
+      <Filter>ソースファイル\Piano&amp;midi</Filter>
+    </ClCompile>
+    <ClCompile Include="PianoIO.cpp">
+      <Filter>ソースファイル\Piano&amp;midi</Filter>
+    </ClCompile>
+    <ClCompile Include="PianoSynth.cpp">
+      <Filter>ソースファイル\Piano&amp;midi</Filter>
+    </ClCompile>
+    <ClCompile Include="Oto.cpp">
+      <Filter>ソースファイル\TitlePBR</Filter>
+    </ClCompile>
+    <ClCompile Include="LicenseScene.cpp">
+      <Filter>ソースファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="TextSprite.cpp">
+      <Filter>ソースファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="TextTexture.cpp">
+      <Filter>ソースファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="PetalStorm.cpp" />
+    <ClCompile Include="SunBeams.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ChartObject.h">
@@ -718,7 +760,6 @@
     <ClInclude Include="FpsMeter.h">
       <Filter>ヘッダーファイル\FPS</Filter>
     </ClInclude>
-    <ClInclude Include="Oto.h" />
     <ClInclude Include="TestPlay.h">
       <Filter>ヘッダーファイル\Test</Filter>
     </ClInclude>
@@ -752,15 +793,53 @@
     <ClInclude Include="LaneShow.h">
       <Filter>ヘッダーファイル\Lane</Filter>
     </ClInclude>
-    <ClInclude Include="LaserCut.h" />
-    <ClInclude Include="LaserCutMesh.h" />
-    <ClInclude Include="LaserCutFx.h" />
-    <ClInclude Include="tsf.h" />
-    <ClInclude Include="PianoSynth.h" />
-    <ClInclude Include="MidiIn.h" />
-    <ClInclude Include="PianoIO.h" />
-    <ClInclude Include="LightBars.h" />
-    <ClInclude Include="GrandPiano.h" />
+    <ClInclude Include="GrandPiano.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="LaserCut.h">
+      <Filter>ヘッダーファイル\Particle</Filter>
+    </ClInclude>
+    <ClInclude Include="LaserCutFx.h">
+      <Filter>ヘッダーファイル\Particle</Filter>
+    </ClInclude>
+    <ClInclude Include="LaserCutMesh.h">
+      <Filter>ヘッダーファイル\Event</Filter>
+    </ClInclude>
+    <ClInclude Include="LightBars.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="MidiIn.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="MidiKeyboardIntro.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="MidiLanes.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="PianoIO.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="PianoSynth.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="tsf.h">
+      <Filter>ヘッダーファイル\Piano&amp;midi</Filter>
+    </ClInclude>
+    <ClInclude Include="Oto.h">
+      <Filter>ヘッダーファイル\TitlePBR</Filter>
+    </ClInclude>
+    <ClInclude Include="LicenseScene.h">
+      <Filter>ソースファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="TextSprite.h">
+      <Filter>ソースファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="TextTexture.h">
+      <Filter>ソースファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="PetalStorm.h" />
+    <ClInclude Include="SunBeams.h" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="ソースファイル">
@@ -873,6 +952,12 @@
     </Filter>
     <Filter Include="ヘッダーファイル\Gimmick">
       <UniqueIdentifier>{5d61e1af-6979-49cf-a751-166ff611cd28}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソースファイル\Piano&amp;midi">
+      <UniqueIdentifier>{134089df-c053-4e7c-b828-87fa73e70914}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダーファイル\Piano&amp;midi">
+      <UniqueIdentifier>{18a9ccfa-804f-4e7b-9812-7ee5dccb46b6}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

@@ -16,6 +16,7 @@
 #include "ScoreRule.h"
 #include "SettingsOverlay.h"
 #include "PlayerSettings.h"
+#include "PianoIO.h"
 #undef min
 #undef max
 
@@ -38,6 +39,7 @@ void SelectScene::RefreshOptionButtons()
 {
 	m_AutoButton->SetTexture(m_AutoModeSelected ? "assets/texture/on.png" : "assets/texture/off.png");
 	m_NoiseButton->SetTexture(m_NoiseModeSelected ? "assets/texture/on.png" : "assets/texture/off.png");
+	m_MidiButton->SetTexture(m_MidiModeSelected ? "assets/texture/on.png" : "assets/texture/off.png");
 }
 
 void SelectScene::UpdateOptionCursor(float dt)
@@ -50,21 +52,25 @@ void SelectScene::UpdateOptionCursor(float dt)
 
 	float autoA = (m_OptionCursor == 0) ? 1.0f : kDimAlpha;
 	float noiseA = (m_OptionCursor == 1) ? 1.0f : kDimAlpha;
+	float midiA = (m_OptionCursor == 2) ? 1.0f : kDimAlpha;
 	m_AutoTexture->SetAlpha(autoA);
 	m_AutoButton->SetAlpha(autoA);
 	m_Noise->SetAlpha(noiseA);
 	m_NoiseButton->SetAlpha(noiseA);
+	m_MidiTexture->SetAlpha(midiA);
+	m_MidiButton->SetAlpha(midiA);
 
-	//矢印の画像は、選んでいる行が変わった時だけ差し替える（毎フレーム読み込むと重いため）
-	bool up = (m_OptionCursor == 0);	//オート選択中->ノイズの行に上矢印
+	//矢印は「となりの行」に出す（下に行があれば下、なければ上）。矢印は今の枠の方を指す
+	const int other = (m_OptionCursor + 1 < kOptionCount) ? m_OptionCursor + 1 : m_OptionCursor - 1;
+	bool up = (other > m_OptionCursor);	//下の行にいる矢印は、上（枠）を指す
 	if (m_ArrowShownFor != m_OptionCursor)
 	{
 		m_OptionArrow->SetTexture(up ? "assets/texture/yazirusi_up.png" : "assets/texture/yazirusi_down.png");
 		m_ArrowShownFor = m_OptionCursor;
 	}
 
-	//枠と反対の行の高さ（2つの行の高さの合計から枠の高さを引く。枠が下りると矢印は上る）
-	float otherY = OptionRowY(0) + OptionRowY(1) - m_FrameY;
+	//矢印の高さ：となりの行。枠が動いている間は、反対向きに少し動く
+	float otherY = OptionRowY(other) - (m_FrameY - OptionRowY(m_OptionCursor));
 
 	//三角が画像の上か下に寄っているので、その分ずらして ON/OFF と高さを合わせる
 	float fix = kOptionArrowSize * kArrowCenterFix * (up ? -1.0f : 1.0f);
@@ -143,6 +149,7 @@ void SelectScene::Init()
 {
 	Renderer::SetDepthEnable(true);
 	sound.Init();
+	PianoIO::Get().Init("assets/sound/piano.sf2");
 	Game::SetHightSpeed(PlayerSettings::Get().highSpeed);	//保存してあるハイスピードから始める
 	Texture2D* pt = Game::GetInstance()->AddObject<Texture2D>();
 	pt->SetTexture("assets/texture/haikei_1.png");
@@ -154,6 +161,7 @@ void SelectScene::Init()
 	// ── オプション（上：オート / 下：ノイズ）──
 	m_AutoModeSelected = Game::GetInstance()->IsAutoMode();		// 前に選んだ設定をそのまま表示する
 	m_NoiseModeSelected = Game::GetInstance()->IsNoiseMode();
+	m_MidiModeSelected = Game::GetInstance()->IsMidiMode();
 	m_OptionCursor = 0;
 	m_FrameY = OptionRowY(0);
 
@@ -187,6 +195,17 @@ void SelectScene::Init()
 	m_NoiseButton->SetPosition(kOptionButtonX, OptionRowY(1) + kOptionButtonDY, 0.0f);
 	m_NoiseButton->SetScale(80.0f, 60.0f, 0.0f);
 	m_MySceneObjects.emplace_back(m_NoiseButton);
+
+	m_MidiTexture = Game::GetInstance()->AddObject<Texture2D>();
+	m_MidiTexture->SetTexture("assets/texture/midimode.png");
+	m_MidiTexture->SetPosition(kOptionLabelX, OptionRowY(2) + kOptionLabelDY, 0.0f);
+	m_MidiTexture->SetScale(400.0f, 100.0f, 0.0f);
+	m_MySceneObjects.emplace_back(m_MidiTexture);
+
+	m_MidiButton = Game::GetInstance()->AddObject<Texture2D>();
+	m_MidiButton->SetPosition(kOptionButtonX, OptionRowY(2) + kOptionButtonDY, 0.0f);
+	m_MidiButton->SetScale(80.0f, 60.0f, 0.0f);
+	m_MySceneObjects.emplace_back(m_MidiButton);
 
 	RefreshOptionButtons();	//ON/OFF の画像を今の設定に合わせる
 
@@ -288,6 +307,9 @@ void SelectScene::Update()
 {
 	if (m_SongNames.empty()) return;
 
+	PianoIO::Get().Update();	//鍵盤の抜き差し
+	PianoIO::Get().DrainMidi();	//曲選びでは使わないので破棄
+
 	// フレーム時間を計測
 	auto now = std::chrono::steady_clock::now();
 	if (!m_ClockInitialized)
@@ -362,8 +384,9 @@ void SelectScene::Update()
 	//TABで今選んでいる行の ON/OFF を切り替え
 	if (Input::GetKeyTrigger(VK_TAB))
 	{
-		if (m_OptionCursor == 0) m_AutoModeSelected = !m_AutoModeSelected;
-		else                     m_NoiseModeSelected = !m_NoiseModeSelected;
+		if (m_OptionCursor == 0)      m_AutoModeSelected = !m_AutoModeSelected;
+		else if (m_OptionCursor == 1) m_NoiseModeSelected = !m_NoiseModeSelected;
+		else                          m_MidiModeSelected = !m_MidiModeSelected;
 		RefreshOptionButtons();
 	}
 	UpdateOptionCursor(dt);
@@ -389,6 +412,7 @@ void SelectScene::Update()
 		Game::SetSelectedChart(m_SongNames[m_SelectedIndex]);
 		Game::SetAutoMode(m_AutoModeSelected);
 		Game::SetNoiseMode(m_NoiseModeSelected);
+		Game::GetInstance()->SetMidiMode(m_MidiModeSelected);	//MIDI 鍵盤で遊ぶか
 		Game::GetInstance()->ChangeScene(STAGE1);
 	}
 }

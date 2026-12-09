@@ -8,9 +8,12 @@
 #include "Oto.h"
 #include "Kosenjou.h"	//古戦場のワンシーン（空・影・花）
 #include "LightBars.h"	//光の柱（12/7）
-#include "PianoIO.h"	//ピアノの音と MIDI 鍵盤（12/7）
+#include "PianoIO.h"	//ピアノの音と MIDI 鍵盤
+#include "TextSprite.h"
+#include "Application.h"
 #include <algorithm>
 #include <cmath>
+#include "PetalStorm.h"
 
 namespace
 {
@@ -29,6 +32,9 @@ namespace
 	const Vector3 kTitlePos(330.0f, 140.0f, 240.0f);		//タイトルの真ん中（画面の右上あたり）
 	constexpr float kTitleScale = 20.0f;
 	constexpr float kFadeInSec = 1.5f;						//黒から明けるまで
+	constexpr float kSpotHeight = 6.0f;	//スポットライトの高さ（m）
+	constexpr float kSpotPower = 2.5f;	//白い光の強さ
+	constexpr float kSpotCone = 20.0f;	//光の円すいの半分の角度（度）。20 で、ピアノのまわり 2m くらいが丸く明るい
 
 	//弾く人の目のカメラ：鍵盤を押すと近づき、しばらく弾かないと戻る
 	constexpr float kPlayHold = 3.0f;		//最後に弾いて（離して）から何秒で、遠くのカメラへ戻り始めるか
@@ -45,6 +51,8 @@ namespace
 
 
 	constexpr float kFillPower = 1.5f;	//ピアノを前から照らす明かりの強さ
+	constexpr float kMenuY0 = 0.74f;			//「スタート」の高さ（画面の高さの何割）
+	constexpr float kMenuStep = 54.0f;			//「ライセンス」までの間（ピクセル）
 
 	//PC のキー 音（DAW と同じ並び）。下の段：Z〜M が C3〜B3（黒鍵は S D G H J）、上の段：Q〜P が C4〜E5（黒鍵は 2 3 5 6 7 9 0）
 
@@ -58,6 +66,15 @@ namespace
 		{ 'O', 74 }, { '0', 75 }, { 'P', 76 },
 	};
 	constexpr float kPcVelocity = 0.75f;	//PC のキーの強さ（MIDI 鍵盤は押した強さそのまま）
+
+	constexpr bool  kArrowCamera = false;	//矢印キーでカメラをまわすか（メニューで ↑↓ を使うので切っておく）
+	constexpr float kMenuHideOnPlay = 0.75f;	//ピアノを弾いている間、メニューをどれだけうすくするか（0 でそのまま）
+	constexpr float kPetalSec = 1.6f;		//スタート：花吹雪だけを見せる秒（このあと暗転が始まる）
+	constexpr float kLeaveFadeSec = 0.7f;	//スタート：暗転の秒
+	constexpr float kLicenseFadeSec = 0.4f;	//ライセンス：暗転の秒（花吹雪なし）
+	constexpr float kStormWind = 4.0f;		//花吹雪の間、花畑の風をここまで強くする（いつもは 1）
+	constexpr float kBeamPower = 1.0f;		//朝日の光の筋の強さ（0 で消える）
+	constexpr float kEnvProbeUp = 0.3f;		//空の映りこみを撮る場所：ピアノの真ん中から上へ何 m
 }
 
 // コンストラクタ
@@ -75,9 +92,9 @@ TitleScene::~TitleScene()
 void TitleScene::PlayPose(DirectX::SimpleMath::Vector3& eye, DirectX::SimpleMath::Vector3& target) const
 {
 	const Vector3 mid = m_Piano.KeyTop(60);	//真ん中のド
-	Vector3 right = m_Piano.KeyTop(GrandPiano::kHighest) - m_Piano.KeyTop(GrandPiano::kLowest);	//低い音 → 高い音 ＝ 弾く人の右
+	Vector3 right = m_Piano.KeyTop(GrandPiano::kHighest) - m_Piano.KeyTop(GrandPiano::kLowest);	//低い音->高い音 ＝ 弾く人の右
 	right.y = 0.0f; right.Normalize();
-	Vector3 back = mid - m_Piano.Center();	//ピアノの胴 → 鍵盤 ＝ 弾く人の方
+	Vector3 back = mid - m_Piano.Center();	//ピアノの胴->鍵盤 ＝ 弾く人の方
 	back.y = 0.0f; back.Normalize();
 
 	//弾いている所（なめらかに動く番号）が、真ん中のドから右へどれだけか
@@ -97,6 +114,8 @@ void TitleScene::PlayPose(DirectX::SimpleMath::Vector3& eye, DirectX::SimpleMath
 void TitleScene::Init()
 {
 	Renderer::SetDepthEnable(true);
+	Game* g = Game::GetInstance();
+	g->GetCamera()->SetFixedPose(Vector3(0.0f, 0.0f, -10.0f), Vector3(0.0f, 0.0f, 0.0f));
 
 	//古戦場（空・地面・影・花）。タイトルより先に描くので、一番先に足す
 	m_Kosenjou = Game::GetInstance()->AddObject<Kosenjou>();
@@ -177,11 +196,61 @@ void TitleScene::Init()
 	//ピアノの音と MIDI 鍵盤（2 回目からは何もしない）
 	PianoIO::Get().Init("assets/sound/piano.sf2");
 
+	{
+		TextTexture::Style st; st.size = 30; st.bold = true; st.color = 0xFFFFFF;
+		m_MenuStart = Game::GetInstance()->AddObject<TextSprite>();
+		m_MenuStart->SetText("スタート", st);
+		m_MenuStart->SetAnchor(0.5f, 0.5f);
+		m_MySceneObjects.emplace_back(m_MenuStart);
+		m_MenuLicense = Game::GetInstance()->AddObject<TextSprite>();
+		m_MenuLicense->SetText("ライセンス", st);
+		m_MenuLicense->SetAnchor(0.5f, 0.5f);
+		m_MySceneObjects.emplace_back(m_MenuLicense);
+		TextTexture::Style cs = st; cs.size = 24; cs.color = 0x9FD0FF;
+		m_MenuCursor = Game::GetInstance()->AddObject<TextSprite>();
+		m_MenuCursor->SetText(reinterpret_cast<const char*>(u8"▶"), cs);
+		m_MenuCursor->SetAnchor(1.0f, 0.5f);
+		m_MySceneObjects.emplace_back(m_MenuCursor);
+		TextTexture::Style hs; hs.size = 16; hs.color = 0xAEB8CC;
+		m_KeyHint = Game::GetInstance()->AddObject<TextSprite>();
+		m_KeyHint->SetText("↑↓：えらぶ　Enter：決定　　Z〜M・Q〜P：ピアノ　Space：ペダル", hs);
+		m_KeyHint->SetAnchor(0.5f, 0.5f);
+		m_MySceneObjects.emplace_back(m_KeyHint);
+	}
+
+	PianoIO::Get().DrainMidi();
+	PianoIO::Get().SetMidiThru(true);
+
+	//花吹雪
+	m_Petals = Game::GetInstance()->AddObject<PetalStorm>();
+	m_MySceneObjects.emplace_back(m_Petals);
+
 	//画面全体のフェード（黒：始まりと Enter）。一番最後に描く
 	m_Fade = Game::GetInstance()->AddObject<ScreenFade>();
 	m_MySceneObjects.emplace_back(m_Fade);
 	m_Fade->SetColor(Vector3(0.0f, 0.0f, 0.0f));
 	m_Fade->SetAlpha(1.0f);
+}
+
+void TitleScene::UpdateMenu(float dt)
+{
+	(void)dt;
+	if (Input::GetKeyTrigger(VK_UP) || Input::GetKeyTrigger(VK_DOWN)) m_Menu = 1 - m_Menu;	//2 つなので、どちらでも入れかわる
+
+	//並べる（画面の大きさが変わってもいいように毎回）
+	const float sw = (float)Application::GetWidth(), sh = (float)Application::GetHeight();
+	const float y0 = sh * kMenuY0, y1 = y0 + kMenuStep;
+	m_MenuStart->SetPosition(sw * 0.5f, y0);
+	m_MenuLicense->SetPosition(sw * 0.5f, y1);
+	m_KeyHint->SetPosition(sw * 0.5f, sh - 26.0f);
+
+	//えらんでいる方は白くはっきり、もう片方はうすく
+	m_MenuStart->SetColor(1.0f, 1.0f, 1.0f, m_Menu == 0 ? 1.0f : 0.45f);
+	m_MenuLicense->SetColor(1.0f, 1.0f, 1.0f, m_Menu == 1 ? 1.0f : 0.45f);
+	TextSprite* sel = (m_Menu == 0) ? m_MenuStart : m_MenuLicense;
+	const float half = sel->TextureWidth() * 0.5f;
+	m_MenuCursor->SetPosition(sw * 0.5f - half - 14.0f, m_Menu == 0 ? y0 : y1);
+	m_MenuCursor->SetAlpha(0.65f + 0.35f * std::sin(m_Elapsed * 4.0f));	//ゆっくり光る
 }
 
 void TitleScene::NoteOn(int note, float velocity01, bool playSound)
@@ -242,16 +311,16 @@ void TitleScene::UpdatePiano()
 	//	extra.push_back(fill);
 	//}
 	
-	//スポットライト：ピアノの斜め上・手前から、ピアノを照らす
+	//スポットライト：ピアノの真上から、白い光で照らす
 	{
-		Vector3 toCam = m_CamEye - m_Piano.Center(); toCam.y = 0.0f; toCam.Normalize();
 		Kosenjou::ExtraLight s;
-		s.pos = m_Piano.Center() + toCam * (2.0f * kMeter) + Vector3(0.0f, 5.0f * kMeter, 0.0f);	//場所
-		s.dir = m_Piano.Center() - s.pos;			//向き ＝ 照らしたい所 − 場所
-		s.color = Vector3(1.0f, 0.95f, 0.85f) * 4.0f;	//色 × 強さ
-		s.radius = 10.0f * kMeter;					//届く距離
-		s.coneDeg = 18.0f;							//光の円すいの半分の角度（小さいほど細い）
-		s.softDeg = 6.0f;							//ふちのぼかし
+		const Vector3 aim = m_Piano.Center() - Vector3(0.0f, 0.3f * kMeter, 0.0f);	//照らす所：ピアノの真ん中（少し下）
+		s.pos = aim + Vector3(0.0f, kSpotHeight * kMeter, 0.0f);	//その真上
+		s.dir = aim - s.pos;										//真下を向く
+		s.color = Vector3(1.0f, 1.0f, 1.0f) * kSpotPower;			//白
+		s.radius = kSpotHeight * 3.0f * kMeter;						//届く距離（高さの 3 倍。短いと地面まで届かない）
+		s.coneDeg = kSpotCone;
+		s.softDeg = 10.0f;
 		extra.push_back(s);
 	}
 
@@ -341,28 +410,47 @@ void TitleScene::Update()
 	s_LogoAngle += DirectX::XM_PIDIV2 * 0.5f * dt;
 	Oto::SetLogoRotation(Vector3(0.0f, s_LogoAngle, 0.0f));
 
-	// ---- Enter で曲選びへ（第 3 弾で花吹雪にする） ----
+
 	if (!m_Leaving)
 	{
 		m_FadeAlpha -= dt / kFadeInSec;
 		if (m_FadeAlpha < 0.0f) m_FadeAlpha = 0.0f;
+		if (Input::GetKeyTrigger(VK_UP) || Input::GetKeyTrigger(VK_DOWN)) m_Menu = 1 - m_Menu;	//2 つなので、どちらでも入れかわる
+		const float s = m_PlayBlend * m_PlayBlend * (3.0f - 2.0f * m_PlayBlend);
+		UpdateMenu((1.0f - m_FadeAlpha) * (1.0f - kMenuHideOnPlay * s));	//明けるにつれて出る・弾いている間はうすく
 		if (Input::GetKeyTrigger(VK_RETURN))
 		{
 			m_Leaving = true;
+			m_LeaveTime = 0.0f;
+			m_NextScene = (m_Menu == 0) ? SELECT : LICENSE;	//スタート → 曲選び、ライセンス → ライセンスの画面
 			for (int k = 0; k < 256; k++) m_PcKeyDown[k] = false;
 			PianoIO::Get().AllNotesOff();	//ペダルを上げて、全部の音を止める
 			m_Bars->AllOff();
+			if (m_NextScene == SELECT) m_Petals->Start();	//花吹雪
 		}
 	}
 	else
 	{
-		m_FadeAlpha += dt / 0.5f;
+		m_LeaveTime += dt;
+		//メニューはすっと消す
+		UpdateMenu(std::max(0.0f, 1.0f - m_LeaveTime / 0.3f) * (1.0f - m_FadeAlpha));
+		if (m_NextScene == SELECT)
+		{
+			//花吹雪を kPetalSec 見せてから暗転
+			const float t = (m_LeaveTime - kPetalSec) / kLeaveFadeSec;
+			m_FadeAlpha = std::max(m_FadeAlpha, std::clamp(t, 0.0f, 1.0f));
+		}
+		else
+		{
+			m_FadeAlpha += dt / kLicenseFadeSec;
+		}
 		if (m_FadeAlpha >= 1.0f)
 		{
-			Game::GetInstance()->ChangeScene(SELECT);
+			Game::GetInstance()->ChangeScene((SceneName)m_NextScene);
 			return;
 		}
 	}
+
 	m_Fade->SetColor(Vector3(0.0f, 0.0f, 0.0f));
 	m_Fade->SetAlpha(m_FadeAlpha);
 }

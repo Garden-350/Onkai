@@ -6,6 +6,7 @@
 
 #include <xaudio2.h>
 #include <vector>
+#include <atomic>
 #include "MidiIn.h"
 
 struct tsf;
@@ -24,6 +25,7 @@ public:
 	void NoteOff(int key) { Post(0x80, (uint8_t)key, 0); }
 	void Pedal(bool down) { Post(0x80, 64, down ? 127 : 0); }
 	void SetVolume(float v) { if (m_Voice) m_Voice->SetVolume(v); }
+	void SetThru(bool on) { m_Thru.store(on); }	//MIDIの音を鳴らすか
 
 	//IXAudio2VoiceCallBack
 	void STDMETHODCALLTYPE OnBufferEnd(void* context) override;
@@ -43,6 +45,7 @@ private:
 	std::vector<float> m_Buf[kBuffers];
 	int m_Block = 256;
 	MidiIn* m_In = nullptr;
+	std::atomic<bool> m_Thru{ true };
 	SpscRing<256> m_Posted;	//ゲームのスレッド->音のスレッド
 };
 

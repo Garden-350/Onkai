@@ -237,6 +237,10 @@ void Game::ChangeScene(SceneName sName)
 	case RESULT:
 		m_Instance->m_Scene = new ResultScene;
 		break;
+
+	case LICENSE:
+		m_Instance->m_Scene = new LicenseScene;
+		break;
 	}
 }
 

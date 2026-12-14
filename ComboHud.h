@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "Layout.h"
 #include "Texture2D.h"
 #include "BarrierQuad.h"
 #include <random>
@@ -42,9 +43,9 @@ public:
 	// ChartObject::Draw側で判定円ループの中で計算済みの値を渡してもらう（6レーン分）
 	void Draw(Camera* cam, const DirectX::SimpleMath::Matrix& view,
 		int combo, int perfect, int great, int good, int miss,
-		const DirectX::SimpleMath::Vector3 judgeCircleScreenPos[6],
-		const DirectX::SimpleMath::Vector3 judgeCirclePos3D[6],
-		const DirectX::SimpleMath::Vector3 laneColors[6]);
+		const DirectX::SimpleMath::Vector3 judgeCircleScreenPos[Layout::kMaxLanes],
+		const DirectX::SimpleMath::Vector3 judgeCirclePos3D[Layout::kMaxLanes],
+		const DirectX::SimpleMath::Vector3 laneColors[Layout::kMaxLanes]);
 
 private:
 
@@ -62,13 +63,13 @@ private:
 	Texture2D m_JudgeRankPerfect;
 	Texture2D m_JudgeRankGreat;
 	Texture2D m_JudgeRankGood;
-	JudgeRankEffect m_JudgeRankEffects[6];
+	JudgeRankEffect m_JudgeRankEffects[Layout::kMaxLanes];
 	static constexpr float kJudgeRankPopDuration = 0.2f; // 表示継続時間（秒）
 
 	static constexpr float kJudgeRankMaxAngle = 12.0f;	//傾きの最大度
 	std::mt19937 m_Rng{ std::random_device{}() };
 
-	BarrierEffect m_BarrierEffects[6];
+	BarrierEffect m_BarrierEffects[Layout::kMaxLanes];
 	BarrierQuad m_BarrierQuad;
 	static constexpr float kBarrierDuration = 10.25f;
 

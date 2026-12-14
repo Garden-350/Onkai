@@ -1,5 +1,6 @@
 #pragma once
 #include "Texture2D.h"
+#include "Layout.h"
 #include <SimpleMath.h>
 
 class Camera;
@@ -8,6 +9,7 @@ class KeyTexture
 public:
 	void Init();
 	void Draw(Camera* cam, float t, const DirectX::SimpleMath::Vector3 screenPos[6]);
+	void ApplyLayout();	//譜面を読んだ後：キーの絵をレーンの形に合わせる
 
 	//調整用
 	static constexpr float kStartDelay = 0.2f;	//最初にどれだけ待つか
@@ -21,6 +23,6 @@ public:
 	static constexpr float kSize = 70.0f;		//サイズ
 
 private:
-	Texture2D m_Keys[6];
+	Texture2D m_Keys[Layout::kMaxLanes];
 };
 

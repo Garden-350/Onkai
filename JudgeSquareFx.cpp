@@ -28,7 +28,7 @@ void JudgeSquareFx::Init()
 			}
 
 			//ロング：しばらく来ていなかったら押し始め->四角。続けてきていたら押している途中->星
-			if (e.lane < 0 || e.lane >= 6) return;
+			if (e.lane < 0 || e.lane >= Layout::Count()) return;
 			bool start = (m_Time - m_LastLongTick[e.lane]) > kLongGap;
 			m_LastLongTick[e.lane] = m_Time;
 			if (start)

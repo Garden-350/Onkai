@@ -8,11 +8,6 @@
 #undef min
 #undef max
 
-namespace
-{
-		// レーン(0〜5) <-> S/D/F/J/K/Lキーの対応表
-	constexpr int kLaneKeys[6] = { VK_S, VK_D, VK_F, VK_J, VK_K, VK_L };
-}
 
 void JudgeSystem::JudgeLane(int key, int laneIndex, std::vector<ChartNote>& notes, float musicTime, Sound& sound)
 {
@@ -118,7 +113,7 @@ void JudgeSystem::JudgeLongNoteHold(std::vector<ChartNote>& notes, float musicTi
 		if (!n.IsLong()) continue;
 		if (n.judged) continue;
 
-		if (n.lane < 0 || n.lane >= 6) continue;
+		if (n.lane < 0 || n.lane >= Layout::Count()) continue;
 
 		while (musicTime >= n.nextTickTime - kEps)
 		{
@@ -127,7 +122,7 @@ void JudgeSystem::JudgeLongNoteHold(std::vector<ChartNote>& notes, float musicTi
 			bool isDown = false;
 			for (int ln = 0; ln < 6; ln++)
 			{
-				if (n.AcceptsLane(ln, n.nextTickTime, kTurnGrace) && Input::GetKeyPress(kLaneKeys[ln]))
+				if (n.AcceptsLane(ln, n.nextTickTime, kTurnGrace) && Input::GetKeyPress(Layout::Key(ln)))
 				{
 					isDown = true;
 					break;
@@ -200,7 +195,7 @@ void JudgeSystem::UpdateAutoJudgge(std::vector<ChartNote>& notes, float musicTim
 				m_Perfect++;
 				for (int L = lo; L <= hi; L++)
 				{
-					if (L < 0 || L >= 6) continue;
+					if (L < 0 || L >= Layout::Count()) continue;
 					RegisterHit(L, 0);
 				}
 				NotifyCharge(note, 0);
@@ -209,7 +204,7 @@ void JudgeSystem::UpdateAutoJudgge(std::vector<ChartNote>& notes, float musicTim
 		}
 		else if (note.IsLong())
 		{
-			if (note.lane < 0 || note.lane >= 6) continue;
+			if (note.lane < 0 || note.lane >= Layout::Count()) continue;
 			constexpr float kEps = 0.0001f;
 			// オートモードなので全チェックポイントを常に成功扱いで消化する
 			while (musicTime >= note.nextTickTime - kEps)

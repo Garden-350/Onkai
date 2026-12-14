@@ -1,12 +1,13 @@
 #pragma once
 
 //MIDI鍵盤でゲームのレーンを叩けるようにするためのコード
-//使うのはStage1Scene
+//Stage1Sceneで使う
 #include <cstdint>
+#include "Layout.h"
 
 namespace MidiLanes
 {
-	constexpr int kLanes = 6;
+	constexpr int kLanes = Layout::kMaxLanes;	//配列の大きさ
 
 	void SetActive(bool on);	//ステージの始まりでtrue。終わりでfalse
 	bool IsActive();

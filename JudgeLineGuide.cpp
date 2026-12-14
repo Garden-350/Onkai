@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "JudgeLineGuide.h"
 #include "Camera.h"
 #include "Gimmick.h"	//速さの演出：拍の線もノーツと同じ速さで流す
@@ -90,7 +91,7 @@ void JudgeLineGuide::Draw(Camera* cam, const Frame& f)
 	m_IndexBuffer.SetGPU();
 	Renderer::GetDeviceContext()->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
-	const int n = kLaneCount;
+	const int n = std::min(f.count, kLaneCount);	//今のレーンの数（12/14 白黒レーン）
 
 	//レーンごとの横方向と隣のレーンとの間隔
 	Vector3 latelar[kLaneCount];

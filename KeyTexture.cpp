@@ -23,6 +23,15 @@ void KeyTexture::Init()
 	}
 }
 
+void KeyTexture::ApplyLayout()
+{
+	for (int i = 0; i < Layout::Count(); i++)
+	{
+		m_Keys[i].SetTexture(Layout::KeyImage(i));
+		m_Keys[i].SetScale(Layout::KeyImageWide(i) ? kSize * 2.0f : kSize, kSize, 1.0f);	//黒レーンは横長
+	}
+}
+
 void KeyTexture::Draw(Camera* cam, float t, const DirectX::SimpleMath::Vector3 screenPos[6])
 {
 	//全部のキーが消えたら何もしない

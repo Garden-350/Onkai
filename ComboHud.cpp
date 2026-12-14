@@ -73,7 +73,7 @@ void ComboHud::Init()
 
 void ComboHud::TriggerRankPop(int laneIndex, int rank)
 {
-	if (laneIndex < 0 || laneIndex >= 6) return;
+	if (laneIndex < 0 || laneIndex >= Layout::Count()) return;
 	m_JudgeRankEffects[laneIndex].active = true;
 	m_JudgeRankEffects[laneIndex].rank = rank;
 	m_JudgeRankEffects[laneIndex].timer = kJudgeRankPopDuration;
@@ -84,7 +84,7 @@ void ComboHud::TriggerRankPop(int laneIndex, int rank)
 
 void ComboHud::TriggerBarrier(int laneIndex)
 {
-	if (laneIndex < 0 || laneIndex >= 6) return;
+	if (laneIndex < 0 || laneIndex >= Layout::Count()) return;
 	m_BarrierEffects[laneIndex].active = true;
 	m_BarrierEffects[laneIndex].timer = 0.0f;
 }
@@ -108,7 +108,7 @@ void ComboHud::Update(float deltaTime)
 		if (m_ComboPopTimer < 0.0f) m_ComboPopTimer = 0.0f;
 	}
 
-	for (int i = 0; i < 6; i++)
+	for (int i = 0; i < Layout::Count(); i++)
 	{
 		if (!m_JudgeRankEffects[i].active) continue;
 		m_JudgeRankEffects[i].timer -= deltaTime;
@@ -122,14 +122,14 @@ void ComboHud::Update(float deltaTime)
 
 void ComboHud::Draw(Camera* cam, const Matrix& view,
 	int combo, int perfect, int great, int good, int miss,
-	const Vector3 judgeCircleScreenPos[6],
-	const Vector3 judgeCirclePos3D[6],
-	const Vector3 laneColors[6])
+	const Vector3 judgeCircleScreenPos[Layout::kMaxLanes],
+	const Vector3 judgeCirclePos3D[Layout::kMaxLanes],
+	const Vector3 laneColors[Layout::kMaxLanes])
 {
 	//”»’èƒ‰ƒ“ƒN‰‰o
 	{
 		Renderer::SetBlendState(BS_ALPHABLEND);
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < Layout::Count(); i++)
 		{
 			if (!m_JudgeRankEffects[i].active) continue;
 
@@ -224,7 +224,7 @@ void ComboHud::Draw(Camera* cam, const Matrix& view,
 	}
 
 	Renderer::SetBlendState(BS_ADDITIVE);
-	for (int i = 0; i < 6; i++)
+	for (int i = 0; i < Layout::Count(); i++)
 	{
 		if (!m_BarrierEffects[i].active) continue;
 		float progress = m_BarrierEffects[i].timer / kBarrierDuration;

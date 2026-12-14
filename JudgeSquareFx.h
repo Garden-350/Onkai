@@ -1,4 +1,5 @@
 #pragma once
+#include "Layout.h"
 #include "Object.h"
 #include "LongBeamRibbon.h"
 #include <vector>
@@ -65,9 +66,9 @@ private:
 
 	int m_JudgeSub = 0;
 	float m_Time = 0.0f;
-	float m_LastLongTick[6] = 
+	float m_LastLongTick[Layout::kMaxLanes] =
 	{ -100.0f, -100.0f, -100.0f, -100.0f, -100.0f, -100.0f };	//ƒŒ[ƒ“‚²‚Æ‚ÉÅŒã‚Éƒƒ“ƒO‚Ì”»’è‚ª—ˆ‚½
-	int m_LongTickCount[6] = { 0, 0, 0, 0, 0, 0 };
+	int m_LongTickCount[Layout::kMaxLanes] = {};
 	std::chrono::steady_clock::time_point m_LastClock;
 	bool m_ClockStarted = false;
 

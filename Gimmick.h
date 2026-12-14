@@ -23,7 +23,7 @@ struct GimmickEvent
 	float height = 1.0f;	//何秒前の高さまで上がるか
 	float wait = 0.5f;		//上がった所で待つ秒数
 	float riseSec = 0.15f;	//下から上がるのにかける秒数
-	unsigned lanes = 0x3Fu;	//全レーン
+	unsigned lanes = 0x1FFu;	//全レーン
 
 	float Weight(float t) const;
 	//何番目のレーンに演出がかかるか uは符号なしって意味
@@ -34,7 +34,7 @@ namespace Gimmick
 {
 	//判定円より手前（逆走で下がってから上がってくるところ）に、流れの長さの何割まで見せるか
 	constexpr float kBelowLimit = 0.35f;
-	constexpr int kLanes = 6;
+	constexpr int kLanes = 9;
 
 	//譜面を読んだ時に呼ぶ　songLengthは表を作る長さを秒で
 	void Load(const std::vector<GimmickEvent>& events, float songLength);

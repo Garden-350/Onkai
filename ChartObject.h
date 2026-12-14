@@ -37,6 +37,7 @@
 #include "LongShield.h"
 #include "HypeMeter.h"
 #include "KeyTexture.h"
+#include "Layout.h"	//レーンの形（白・黒の本数・キー・場所）（12/14 白黒レーン）
 #include "LaneTrack.h"
 #include "CameraTrack.h"
 #include "LaneStrips.h"
@@ -71,7 +72,8 @@ struct LaneTurn
 // ============================================================
 struct ChartNote
 {
-	int lane = 0;			// レーン番号(0〜5 = S,D,F,J,K,L)
+	int lane = 0;			// レーン番号(0〜5 = S,D,F,J,K,L)。白黒の形では 白 0〜、そのあと黒の左・右（12/14 白黒レーン）
+	int width = 1;			// 幅：白レーン何本分か（1〜）。黒レーンは 1（12/14 白黒レーン）
 	int type = 0;			// ノーツ種別。ChartNoteType のint値を入れる
 	float time = 0.0f;		// 終了/判定時刻（TAPなら判定時刻、LONGなら終端が判定ラインに着く時刻）
 	float spawnTime = -1.0f;	// 出現時刻。-1なら GetSpawnTime() が自動計算する
@@ -248,8 +250,8 @@ private:
 	ClosingRingGuide m_ClosingRingGuide;	// 判定円の外枠が閉じるやつ
 	HitPillarEffect m_HitPillar;			//判定時に判定円から伸びる光の柱
 	JudgeLineGuide m_JudgeGuide;			//ストライクライン・判定パッド・レーンのトラック・拍の線
-	float m_LaneGlow[6] = { 0,0,0,0,0,0 };	//レーンバッドの光具合。押している間、判定した直後に上がる
-	DirectX::SimpleMath::Vector3 m_LaneTrackOffset[6];	// 判定円→ノーツが飛んでくる奥の端 までの平均ベクトル（LoadChartで計算）
+	float m_LaneGlow[Layout::kMaxLanes] = { 0,0,0,0,0,0 };	//レーンバッドの光具合。押している間、判定した直後に上がる
+	DirectX::SimpleMath::Vector3 m_LaneTrackOffset[Layout::kMaxLanes];	// 判定円→ノーツが飛んでくる奥の端 までの平均ベクトル（LoadChartで計算）
 	DirectX::SimpleMath::Vector3 LongPointAt(const ChartNote& n, float tau) const;
 	float m_TrackApproachSeconds = 1.0f;	// ノーツが出現してから判定までの平均秒数（拍の線の流れる速さに使う）
 	BarrierPlate m_BarrierPlate;
@@ -260,17 +262,17 @@ private:
 	MagicCircleQuad m_MagicCircleQuad;
 	RingQuad m_ApproachRing;		// 接近リング（判定ラインに近づくほど大きく濃くなる）
 	ParticleQuad m_ParticleQuad;	// 判定ヒット時の花びらパーティクル
-	Texture2D m_LaneIcons[6];		// S/D/F/J/K/Lアイコン（画面固定2D）
+	Texture2D m_LaneIcons[Layout::kMaxLanes];		// S/D/F/J/K/Lアイコン（画面固定2D）
 	bool m_ShowLaneKeyIcons = false;	// レーンキーアイコン(S/D/F/J/K/L)を表示するか。視認性改善のためデフォルトOFF
-	Texture2D m_LaneFrame[6];		// 判定円の外枠
+	Texture2D m_LaneFrame[Layout::kMaxLanes];		// 判定円の外枠
 	bool m_ShowLaneFrame = false;		// 判定円の外枠(sotohako)を表示するか。デフォルトOFF
-	Texture2D m_LaneFill[6];		//判定円の内側（接近度に応じて育つ・フェードイン）
+	Texture2D m_LaneFill[Layout::kMaxLanes];		//判定円の内側（接近度に応じて育つ・フェードイン）
 	std::vector<SUBSET> m_Subsets;
 	std::vector<Particle> m_Particle;
 	std::vector<Particle> m_LongAmbientParticles;
 	std::vector<Particle> m_TapAuraParticles;
 	ParticleQuad m_TapAuraParticleQuad;
-	float m_TapAuraTimer[6] = { 0,0,0,0,0,0 };
+	float m_TapAuraTimer[Layout::kMaxLanes] = { 0,0,0,0,0,0 };
 	ParticleQuad m_LongParticleQuad;
 	ParticleQuad m_TapOrbAuraQuad;
 	LongBeamRibbon m_LongBeam;	//ロングの光の帯
@@ -296,8 +298,8 @@ private:
 	std::vector<DirectX::SimpleMath::Vector4> m_HeatSpots;	//陽炎：xy = 画面の場所、z = 大きさ　w = 強さ
 
 	float m_NoteScale = 40.0f;	// TAPモデルの表示スケール
-	float m_BarrierSparkleTimer[6] = { 0,0,0,0,0,0 };	//レーンごとのキラキラパーティクル生成タイマー
-	float m_LongAmbientParticleTimer[6] = { 0,0,0,0,0,0 };
+	float m_BarrierSparkleTimer[Layout::kMaxLanes] = { 0,0,0,0,0,0 };	//レーンごとのキラキラパーティクル生成タイマー
+	float m_LongAmbientParticleTimer[Layout::kMaxLanes] = { 0,0,0,0,0,0 };
 
 	static constexpr float kSpecialBaseDamage = 15.0f;	//必殺技の基礎ダメージ
 	static constexpr float kSpecialCritMul = 2.0f;		//必殺技が弱点に当たった時のダメージ倍率
@@ -391,7 +393,7 @@ private:
 	int m_TotalNote = 0;	//譜面のノーツ数
 	bool m_FullCombo = false;	//フルコンボ達成したかどうか
 
-	bool m_PrevLaneKeyDown[6] = { false,false,false,false,false,false };
+	bool m_PrevLaneKeyDown[Layout::kMaxLanes] = { false,false,false,false,false,false };
 
 	// ── ロングノーツ描画（sentan/dou/oの3パーツ） ──
 	void DrawLongNotes(Camera* cam);
@@ -406,6 +408,7 @@ private:
 
 	static DirectX::SimpleMath::Vector3 GetLaneColor(int lane)
 	{
+		if (!Layout::IsLegacy()) return Layout::Color(lane);	//白黒の形の色（12/14 白黒レーン）
 		switch (lane)
 		{
 		case 0: case 3: return DirectX::SimpleMath::Vector3(1.0f, 0.15f, 0.15f); // S, J = 赤

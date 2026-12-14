@@ -38,7 +38,7 @@ namespace
 	}
 
 	// レーン(0〜5) <-> S/D/F/J/K/Lキーの対応表
-	constexpr int kLaneKeys[6] = { VK_S, VK_D, VK_F, VK_J, VK_K, VK_L };
+	//レーンのキーは Layout::Key(レーン) に移した（12/14 白黒レーン）
 
 	//ロングノーツが持つチェックポイントを数える
 	int CountLongNoteCheckPoint(float arrivalTime, float endTime)
@@ -383,10 +383,10 @@ void ChartObject::Init()
 		"assets/texture/S.png", "assets/texture/D.png", "assets/texture/F.png",
 		"assets/texture/J.png", "assets/texture/K.png", "assets/texture/L.png",
 	};
-	for (int i = 0; i < 6; i++)
+	for (int i = 0; i < Layout::kMaxLanes; i++)	//全部のレーン分。絵は LoadChart でレーンの形に合わせる（12/14 白黒レーン）
 	{
 		m_LaneIcons[i].Init();
-		m_LaneIcons[i].SetTexture(iconPaths[i]);
+		m_LaneIcons[i].SetTexture(iconPaths[i % 6]);
 		m_LaneIcons[i].SetScale(120.0f, 120.0f, 1.0f);
 	}
 
@@ -400,7 +400,7 @@ void ChartObject::Init()
 	// ── タイミングガイド：外枠と育つ四角のセットアップ ──
 	const char* guideTexturePath_out = "assets/texture/sotohako.png";
 	const char* guideTexturePath_in = "assets/texture/utihako.png";
-	for (int i = 0; i < 6; i++)
+	for (int i = 0; i < Layout::kMaxLanes; i++)
 	{
 		m_LaneFrame[i].Init();
 		m_LaneFrame[i].SetTexture(guideTexturePath_out);
@@ -441,6 +441,14 @@ bool ChartObject::LoadChart(const std::string& name)
 	ChartLoadResult result = ChartLoader::Load(name, m_JudgeCircles);
 	if (!result.success)
 		return false;
+
+	//レーンの形（ChartLoader が Layout を決めた）に、キーの絵を合わせる（12/14 白黒レーン）
+	for (int i = 0; i < Layout::Count(); i++)
+	{
+		m_LaneIcons[i].SetTexture(Layout::KeyImage(i));
+		m_LaneIcons[i].SetScale(Layout::KeyImageWide(i) ? 240.0f : 120.0f, 120.0f, 1.0f);
+	}
+	m_keyt.ApplyLayout();
 
 	m_Notes = result.notes;
 	m_TotalNote = 0;
@@ -498,8 +506,8 @@ bool ChartObject::LoadChart(const std::string& name)
 
 	//判定ガイドのトラック：レーンごとに「ノーツがどっちから・何秒かけて来るか」の平均を取っておく
 	{
-		Vector3 sum[6];
-		int count[6] = { 0,0,0,0,0,0 };
+		Vector3 sum[Layout::kMaxLanes];
+		int count[Layout::kMaxLanes] = {};
 		Vector3 allSum = Vector3::Zero;
 		int allCount = 0;
 		double approachSum = 0.0;
@@ -507,7 +515,7 @@ bool ChartObject::LoadChart(const std::string& name)
 		for (const auto& note : m_Notes)
 		{
 			if (note.IsFlick()) continue;	// フリックは敵側へ飛ぶので対象外
-			if (note.lane < 0 || note.lane >= 6 || note.lane >= (int)m_JudgeCircles.size()) continue;
+			if (note.lane < 0 || note.lane >= Layout::Count() || note.lane >= (int)m_JudgeCircles.size()) continue;
 
 			float arrive = note.IsLong() ? note.arrivalTime : note.time;
 			Vector3 judgeAtHit = m_JudgeCircles[note.lane].GetPosition(arrive);	// そのノーツが届く瞬間の判定円
@@ -525,9 +533,9 @@ bool ChartObject::LoadChart(const std::string& name)
 			}
 		}
 		Vector3 fallback = (allCount > 0) ? allSum / (float)allCount : Vector3(0.0f, 205.0f, 630.0f);
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < Layout::Count(); i++)
 			m_LaneTrackOffset[i] = (count[i] > 0) ? sum[i] / (float)count[i] : fallback;
-		for (int i = 0; i < 6; i++) m_LaneTrackOffset[i].x = 0.0f;	// 横方向は捨てて、真っすぐ奥へ伸ばす
+		for (int i = 0; i < Layout::Count(); i++) m_LaneTrackOffset[i].x = 0.0f;	// 横方向は捨てて、真っすぐ奥へ伸ばす
 		m_TrackApproachSeconds = (approachCount > 0) ? (float)(approachSum / approachCount) : 1.0f;
 	}
 
@@ -602,7 +610,7 @@ void ChartObject::DrawLaneGuideLines(Camera* cam)
 
 		float st = note.GetSpawnTime();
 		float et = note.IsLong() ? note.arrivalTime : note.time;
-	if (!IsNoteVisible(note)) continue;
+		if (!IsNoteVisible(note)) continue;
 
 		Vector3 color = GetLaneColor(note.lane);
 
@@ -742,8 +750,8 @@ void ChartObject::DrawHighwayLongNotes(Camera* cam)
 		bool started = (m_MusicTime >= note.arrivalTime);
 		bool held = false;
 		if (started)
-			for (int ln = 0; ln < 6; ln++)
-				if (note.AcceptsLane(ln, m_MusicTime, JudgeSystem::kTurnGrace) && Input::GetKeyPress(kLaneKeys[ln])) { held = true; break; }
+			for (int ln = 0; ln < Layout::Count(); ln++)
+				if (note.AcceptsLane(ln, m_MusicTime, JudgeSystem::kTurnGrace) && Input::GetKeyPress(Layout::Key(ln))) { held = true; break; }
 		bool missedLook = started && !held;   // 受けられていない間は暗く
 
 		//手前から奥へ点を並べる
@@ -831,9 +839,9 @@ bool ChartObject::IsHoldingLong(const ChartNote& n) const
 {
 	if (m_MusicTime < n.arrivalTime || m_MusicTime >= n.time) return false;
 	if (m_AutoMode) return true;
-	for (int ln = 0; ln < 6; ln++)
+	for (int ln = 0; ln < Layout::Count(); ln++)
 	{
-		if (n.AcceptsLane(ln, m_MusicTime, JudgeSystem::kTurnGrace) && Input::GetKeyPress(kLaneKeys[ln]))
+		if (n.AcceptsLane(ln, m_MusicTime, JudgeSystem::kTurnGrace) && Input::GetKeyPress(Layout::Key(ln)))
 		{
 			return true;
 		}
@@ -945,9 +953,9 @@ void ChartObject::Update()
 	//判定バッドの光具合
 	{
 		constexpr float kLaneGlowFall = 5.0f;	//1秒あたりに暗くなる量
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < Layout::Count(); i++)
 		{
-			if (Input::GetKeyPress(kLaneKeys[i]))
+			if (Input::GetKeyPress(Layout::Key(i)))
 			{
 				m_LaneGlow[i] = 1.0f;
 			}
@@ -982,18 +990,18 @@ void ChartObject::Update()
 	// ── ロングノーツを保持成功中のレーンに、キラキラした粉パーティクルを継続的に出す ──
 	{
 		constexpr float kSparkleInterval = 0.04f;	// 何秒おきに1粒出すか。小さいほど密になる（重くなる）
-		bool holding[6] = { false,false,false,false,false,false };
+		bool holding[Layout::kMaxLanes] = {};
 		for (auto& note : m_Notes)
 		{
 			if (!note.IsLong()) continue;
 			if (note.judged) continue;
-			if (note.lane < 0 || note.lane >= 6) continue;
+			if (note.lane < 0 || note.lane >= Layout::Count()) continue;
 			if (m_MusicTime < note.arrivalTime || m_MusicTime > note.time) continue;	//判定圏外は無視
 			int ln = note.LaneAt(m_MusicTime);	//今線が来ているレーン
-			if (!Input::GetKeyPress(kLaneKeys[ln])) continue;
+			if (!Input::GetKeyPress(Layout::Key(ln))) continue;
 			holding[ln] = true;
 		}
-		for (int lane = 0; lane < 6; lane++)
+		for (int lane = 0; lane < Layout::Count(); lane++)
 		{
 			if (!holding[lane])
 			{
@@ -1033,7 +1041,7 @@ void ChartObject::Update()
 			constexpr float kGraceTime = 0.5f;
 			constexpr float kAmbientInterval = 0.12f;
 
-			for (int lane = 0; lane < 6; lane++)
+			for (int lane = 0; lane < Layout::Count(); lane++)
 			{
 				bool spawnedThisLane = false;
 				for (auto& note : m_Notes)
@@ -1226,9 +1234,9 @@ void ChartObject::Update()
 		m_JudgeSystem.MarkFlickAutoMiss(m_Notes, judgeTime);
 
 		int playerSideForFlick = m_PlayerRef ? m_PlayerRef->GetSide() : 0;
-		for (int lane = 0; lane < 6; lane++)
+		for (int lane = 0; lane < Layout::Count(); lane++)
 		{
-			m_JudgeSystem.JudgeLane(kLaneKeys[lane], lane, m_Notes, judgeTime, sound);
+			m_JudgeSystem.JudgeLane(Layout::Key(lane), lane, m_Notes, judgeTime, sound);
 		}
 		{
 			NoteJudgeContext ctx;
@@ -1236,7 +1244,7 @@ void ChartObject::Update()
 			ctx.autoMode = m_AutoMode;
 			ctx.judge = &m_JudgeSystem;
 			ctx.sound = &sound;
-			ctx.isLaneHeld = [](int lane)->bool {return Input::GetKeyPress(kLaneKeys[lane]); };
+			ctx.isLaneHeld = [](int lane)->bool {return Input::GetKeyPress(Layout::Key(lane)); };
 			for (auto& n : m_Notes)
 			{
 				if (n.judged) continue;
@@ -1356,7 +1364,7 @@ void ChartObject::OnJudge(int laneIndex, int rank, bool isLong)
 	//叩くたびに少しダメージを与える　ロングの盾が張られている間はダメージなし
 	if (m_EnemyRef && m_TotalNote > 0 && !m_LongShield.IsUp()) m_EnemyRef->Damage(60.0f / m_TotalNote);
 
-	if (laneIndex < 0 || laneIndex >= 6) return;
+	if (laneIndex < 0 || laneIndex >= Layout::Count()) return;
 	m_LaneGlow[laneIndex] = 1.0f;	//判定したレーンのバッドを光らせる
 	Vector3 pos = m_JudgeCircles[laneIndex].GetPosition(m_MusicTime);
 
@@ -1468,7 +1476,7 @@ void ChartObject::UpdateLongShield()
 		while (n.shieldTurnIndex < (int)n.turns.size())
 		{
 			const LaneTurn& tr = n.turns[n.shieldTurnIndex];
-			bool onNewLane = m_AutoMode || Input::GetKeyPress(kLaneKeys[tr.lane]);	//新しいレーンを押しているか
+			bool onNewLane = m_AutoMode || Input::GetKeyPress(Layout::Key(tr.lane));	//新しいレーンを押しているか
 
 			if (!ending)
 			{
@@ -1703,7 +1711,7 @@ LaneDir ChartObject::LaneDirAt(int lane, float time) const
 //		// 先端をarrivalTime（＝判定キー/障壁の位置）で止める。保持に失敗した瞬間、
 //		// 堰き止めが外れて判定ラインの先まで突き抜ける
 //		bool pestArrival = m_MusicTime >= arrivalTime;
-//		bool isHeldNow = pestArrival && note.lane >= 0 && note.lane < 6 && Input::GetKeyPress(kLaneKeys[note.lane]);
+//		bool isHeldNow = pestArrival && note.lane >= 0 && note.lane < 6 && Input::GetKeyPress(Layout::Key(note.lane));
 //
 //		float headTime = std::min(m_MusicTime, endTime);
 //		bool blockedByBarrier = isHeldNow && headTime > arrivalTime;
@@ -1806,7 +1814,7 @@ void ChartObject::DrawLongNotes(Camera* cam)
 		}
 
 		bool pestArrival = m_MusicTime >= arrivalTime;
-		bool isHeldNow = pestArrival && note.lane >= 0 && note.lane < 6 && Input::GetKeyPress(kLaneKeys[note.lane]);
+		bool isHeldNow = pestArrival && note.lane >= 0 && note.lane < Layout::Count() && Input::GetKeyPress(Layout::Key(note.lane));
 
 		float headTime = std::min(m_MusicTime, endTime);
 		bool blockedByBarrier = isHeldNow && headTime > arrivalTime;
@@ -1945,11 +1953,12 @@ void ChartObject::Draw(Camera* cam)
 
 	//判定ライン・判定バッド・レーンのトラック・拍の線
 	//ノーツとかより先に描く
-	if ((int)m_JudgeCircles.size() >= JudgeLineGuide::kLaneCount)
+	if ((int)m_JudgeCircles.size() >= Layout::Count())
 	{
 		JudgeLineGuide::Frame gf = {};
+		gf.count = Layout::Count();	//今のレーンの数（12/14 白黒レーン）
 		float highSpeed = Game::GetInstance()->GetHighSpeed();	//ノーツと同じくハイスピで奥行を伸ばす
-		for (int i = 0; i < JudgeLineGuide::kLaneCount; i++)
+		for (int i = 0; i < Layout::Count(); i++)
 		{
 			LaneDir dir = LaneDirAt(i, m_MusicTime);
 			gf.judgePos[i] = m_JudgeCircles[i].GetPosition(m_MusicTime);
@@ -1965,6 +1974,7 @@ void ChartObject::Draw(Camera* cam)
 			gf.trackOffset[i] = LaneShow::RotZ(gf.trackOffset[i], ls.rot);
 			gf.clip[i] = ls.len;	//拍の線は切ったところまで
 			gf.laneColor[i] = gf.laneColor[i] * ls.alpha;
+			if (Layout::IsBlack(i)) gf.group[i] = 100 + i;	//黒レーンは白とつながない（1 本ずつ）（12/14 白黒レーン）
 		}
 		gf.musicTime = m_MusicTime;
 		gf.bpm = m_Bpm;
@@ -2008,7 +2018,7 @@ void ChartObject::Draw(Camera* cam)
 
 			float st = note.GetSpawnTime();
 			float et = note.IsLong() ? note.arrivalTime : note.time;
-		if (!IsNoteVisible(note)) continue;
+			if (!IsNoteVisible(note)) continue;
 
 			ringNotes.push_back(&note);
 		}
@@ -2178,18 +2188,18 @@ void ChartObject::Draw(Camera* cam)
 
 	//魔法障壁　ロングノーツ成功中に出すやつ
 	{
-		bool holding[6] = { false,false,false,false,false,false };
+		bool holding[Layout::kMaxLanes] = {};
 		for (auto& note : m_Notes)
 		{
 			if (!note.IsLong()) continue;
 			if (note.judged) continue;
-			if (note.lane < 0 || note.lane >= 6) continue;
+			if (note.lane < 0 || note.lane >= Layout::Count()) continue;
 			if (!IsHoldingLong(note)) continue;
 			holding[note.LaneAt(m_MusicTime)] = true;
 		}
 		constexpr float kBarrierScale = 260.0f;	//大きさ
 		Renderer::SetBlendState(BS_ALPHABLEND);
-		for (int lane = 0; lane < 6; lane++)
+		for (int lane = 0; lane < Layout::Count(); lane++)
 		{
 			if (!holding[lane]) continue;
 			Vector3 pos = m_JudgeCircles[lane].GetPosition(m_MusicTime);
@@ -2210,7 +2220,7 @@ void ChartObject::Draw(Camera* cam)
 		float st = note.GetSpawnTime();
 		// LONGは先端が到達するarrivalTimeを終点とする。TAPは通常のtime
 		float et = note.IsLong() ? note.arrivalTime : note.time;
-	if (!IsNoteVisible(note)) continue;
+		if (!IsNoteVisible(note)) continue;
 
 		float t = std::clamp(Gimmick::Progress(note.lane, st, et, m_MusicTime), 0.0f, 1.0f);
 
@@ -2226,9 +2236,9 @@ void ChartObject::Draw(Camera* cam)
 
 	// ── 判定円：judgeCirclesの3D座標を画面に投影して表示 ──
 	// （ここで計算した座標は、後段のComboHud::Draw呼び出しでも再利用する）
-	Vector3 judgeCirclePos3D[6];
-	Vector3 judgeCircleScreenPos[6];
-	for (int lane = 0; lane < 6; lane++)
+	Vector3 judgeCirclePos3D[Layout::kMaxLanes];
+	Vector3 judgeCircleScreenPos[Layout::kMaxLanes];
+	for (int lane = 0; lane < Layout::Count(); lane++)
 	{
 		judgeCirclePos3D[lane] = m_JudgeCircles[lane].GetPosition(m_MusicTime);
 		judgeCircleScreenPos[lane] = WorldToTexture2DPos(judgeCirclePos3D[lane], view);
@@ -2251,8 +2261,8 @@ void ChartObject::Draw(Camera* cam)
 	}
 
 	// ── コンボ表示・判定ランク演出・判定内訳・障壁演出は ComboHud にまとめて委譲 ──
-	Vector3 laneColors[6];
-	for (int i = 0; i < 6; i++) laneColors[i] = GetLaneColor(i);
+	Vector3 laneColors[Layout::kMaxLanes];
+	for (int i = 0; i < Layout::Count(); i++) laneColors[i] = GetLaneColor(i);
 
 	m_ComboHud.Draw(cam, view,
 		m_JudgeSystem.GetComboCount(),
@@ -2268,7 +2278,7 @@ void ChartObject::Draw(Camera* cam)
 		constexpr float kIconSize = 70.0f;
 		float beat = (m_Bpm > 0.0f) ? 60.0f / m_Bpm : 0.5f;
 		Renderer::SetBlendState(BS_ALPHABLEND);
-		for (int lane = 0; lane < 6; lane++)
+		for (int lane = 0; lane < Layout::Count(); lane++)
 		{
 			LaneDir dir = LaneDirAt(lane, m_MusicTime + beat);	//判定円が動き始めた時から出す
 			if (dir == LaneDir::Back) continue;

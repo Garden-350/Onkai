@@ -29,6 +29,14 @@ namespace Layout
 	constexpr float kJudgeY = -480.0f;
 	constexpr float kJudgeZ = -210.0f;	//¡‚Ì•ˆ–Ê‚Ì”»’è‰~‚Ì‚‚³B‰œs‚Æ“¯‚¶‚É‚µ‚Ä‚é
 
+	inline void Set(Kind k) { g_Kind = k; }
+	inline void SetFromName(const std::string& s)
+	{
+		if (s == "w7b2") g_Kind = Kind::W7B2;
+		else if (s == "w4b2") g_Kind = Kind::W4B2;
+		else g_Kind = Kind::Legacy6;
+	}
+
 	inline Kind Get() { return g_Kind; }
 	inline bool IsLegacy() { return g_Kind == Kind::Legacy6; }
 	inline int White() { return g_Kind == Kind::W7B2 ? 7 : g_Kind == Kind::W4B2 ? 4 : 6; }

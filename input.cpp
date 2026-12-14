@@ -1,5 +1,6 @@
 #include "input.h"
 #include "MidiLanes.h"
+#include "Layout.h"
 
 Input* Input::m_Instance = {};
 
@@ -19,6 +20,7 @@ void Input::Update()
 
 	//キー入力を更新
 	BOOL hr = GetKeyboardState(m_Instance->keyState);
+	Layout::MergeKeyGroups(m_Instance->keyState, m_Instance->keyState_old);	//黒レーンの区間のキーをまとめる
 	MidiLanes::Apply(m_Instance->keyState, m_Instance->keyState_old);
 
 	//コントローラー入力を更新(XInput)

@@ -21,6 +21,7 @@
 #include "TestPlay.h"
 #include "MidiLanes.h"
 #include "MidiKeyboardIntro.h"
+#include "Layout.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -131,6 +132,7 @@ void Stage1Scene::Init()
 
 	const bool midi = Game::GetInstance()->IsMidiMode() && !Game::GetInstance()->IsAutoMode();
 	MidiLanes::SetActive(midi);
+	Layout::SetInputActive(true);
 	if (midi)
 	{
 		MidiKeyboardIntro* kb = Game::GetInstance()->AddObject<MidiKeyboardIntro>();	//一番手前に描くので最後
@@ -267,6 +269,7 @@ void Stage1Scene::Update()
 void Stage1Scene::Uninit()
 {
 	MidiLanes::SetActive(false);
+	Layout::SetInputActive(false);
 	//イベントの初期化
 	GameEvent::ClearAll();
 	// このシーンのオブジェクトを削除する

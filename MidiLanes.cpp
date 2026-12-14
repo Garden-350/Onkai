@@ -1,5 +1,8 @@
 #include "MidiLanes.h"
 #include "PianoIO.h"
+#include <algorithm>
+#undef max
+#undef min
 
 namespace
 {
@@ -12,7 +15,6 @@ namespace
 	constexpr bool kSmallKeyboard = false;	//trueで24鍵の並び
 	constexpr int kOctaveShift = 0;	//鍵盤が足りないとき：-12で1オクターブ下、+12で上
 	constexpr bool kPianoSoundInGame = false;	//ゲーム中に押した鍵盤のピアノの音を鳴らすか
-	const int kLaneKeys[MidiLanes::kLanes] = { 'S','D','F','J','K','L' };	//レーンのキー
 
 	bool s_Active = false;
 
@@ -20,6 +22,7 @@ namespace
 	bool s_Tap[MidiLanes::kLanes] = {};	//このフレームで新しく押された
 	bool s_NoteDown[128] = {};
 
+	//6本の時の範囲
 	Range RangeOf(int lane)
 	{
 		Range r = (kSmallKeyboard ? kLayout24 : kLayout36)[lane];
@@ -27,6 +30,29 @@ namespace
 		r.hi += kOctaveShift;
 		return r;
 	}
+
+	//白黒の形：使う鍵盤の範囲
+	int s_Lo = 48, s_Hi = 83;
+	bool IsBlackKey(int note) { const int pc = ((note % 12) + 12) % 12; return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10; }
+	//鍵盤->レーン白鍵は白の本数に均等に分ける。黒鍵は真ん中で左右に。ただ4と5になるから設定で変えれるようにしてもいいかも
+	int NewLaneOf(int note)
+	{
+		if (note < s_Lo || note > s_Hi) return -1;
+		int whiteTotal = 0, blackTotal = 0, whiteIndex = -1, blackIndex = -1;
+		for (int n = s_Lo; n <= s_Hi; n++)
+		{
+			if (IsBlackKey(n)) { if (n == note)blackIndex = blackTotal;  blackTotal++; }
+			else { if (n == note)whiteIndex = whiteTotal; whiteTotal++; }
+		}
+		if (whiteIndex >= 0)
+		{
+			const int w = Layout::White();
+			return std::clamp(whiteIndex * w / std::max(1, whiteTotal), 0, w - 1);
+		}
+		if (blackIndex >= 0) return Layout::White() + ((blackIndex < blackTotal / 2) ? 0 : 1);
+		return -1;
+	}
+
 	void ClearState()
 	{
 		for (int& h : s_Held) h = 0;
@@ -84,7 +110,7 @@ void MidiLanes::Apply(uint8_t* now, uint8_t* old)
 
 	for (int l = 0; l < kLanes; l++)
 	{
-		const int vk = kLaneKeys[l];
+		const int vk = Layout::Key(l);
 		if (s_Tap[l])
 		{
 			now[vk]  |= 0x80;	//押してる
@@ -109,6 +135,20 @@ int MidiLanes::LaneOf(int note)
 
 void MidiLanes::LaneRange(int lane, int& lo, int& hi)
 {
+	if (!Layout::IsLegacy())
+	{
+		lo = 999; hi = -1;
+		for (int n = s_Lo; n <= s_Hi; n++)
+		{
+			if (NewLaneOf(n) == lane)
+			{
+				lo = std::min(lo, n);
+				hi = std::max(hi, n);
+			}
+		}
+		if (hi < 0) { lo = hi = s_Lo; }
+		return;
+	}
 	const Range r = RangeOf(lane);
 	lo = r.lo;
 	hi = r.hi;
@@ -116,12 +156,14 @@ void MidiLanes::LaneRange(int lane, int& lo, int& hi)
 
 int MidiLanes::LowestNote()
 {
+	if (!Layout::IsLegacy()) return s_Lo;
 	return RangeOf(0).lo;
 }
 
 int MidiLanes::HighestNote()
 {
-	return RangeOf(kLanes - 1).hi;
+	if (!Layout::IsLegacy()) return s_Hi;
+	return RangeOf(5).hi;
 }
 
 bool MidiLanes::IsNoteDown(int note)
@@ -131,5 +173,5 @@ bool MidiLanes::IsNoteDown(int note)
 
 bool MidiLanes::IsLaneDown(int lane)
 {
-	return lane >= 0 && lane < kLanes && s_Held[lane] > 0;
+	return lane >= 0 && lane < Layout::Count() && s_Held[lane] > 0;
 }

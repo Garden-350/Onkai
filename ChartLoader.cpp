@@ -1,5 +1,6 @@
 ﻿#include "ChartLoader.h"
 #include "SimpleJson.h"
+#include "Layout.h"	//レーンの形（12/14 白黒レーン）
 #include <algorithm>
 #include <cmath>
 #undef min
@@ -70,15 +71,38 @@ namespace ChartLoader
 		if (root.Has("offset")) result.offset = root["offset"].AsFloat(0.0f);
 		else if (root.Has("meta") && root["meta"].Has("offset")) result.offset = root["meta"]["offset"].AsFloat(0.0f);
 
-		//レーンの区切り（なければ6本ともずっと奥から）
-		result.tracks.resize(6);
-		for (int i = 0; i < 6; i++) result.tracks[i].key = i;
+		//レーンの形："meta":{"layout":"w7b2"} など。書いていなければ今まで通りの 6 本
+		{
+			std::string layout;
+			if (root.Has("meta") && root["meta"].Has("layout")) layout = root["meta"]["layout"].AsString("");
+			else if (root.Has("layout")) layout = root["layout"].AsString("");
+			Layout::SetFromName(layout);
+			if (!Layout::IsLegacy())
+			{
+				//判定円は形から決める（譜面の judgeCircles は使わない）
+				result.judgeCircles.clear();
+				result.judgeCircles.resize(Layout::Count());
+				for (int i = 0; i < Layout::Count(); i++)
+				{
+					result.judgeCircles[i].lane = i;
+					ChartCircleKeyframe key;
+					key.time = 0.0f;
+					const Vector3 p = Layout::JudgePos(i);
+					key.x = p.x; key.y = p.y; key.z = p.z;
+					result.judgeCircles[i].keyframe.push_back(key);
+				}
+			}
+		}
+
+		//レーンの区切り（なければ全部のレーンがずっと奥から）
+		result.tracks.resize(Layout::Count());
+		for (int i = 0; i < Layout::Count(); i++) result.tracks[i].key = i;
 		if (root.Has("tracks") && root["tracks"].IsArray())
 		{
 			for (const auto& t : root["tracks"].arrayValue)
 			{
 				int key = t["key"].AsInt(-1);
-				if (key < 0 || key >= 6) continue;
+				if (key < 0 || key >= Layout::Count()) continue;
 				auto& track = result.tracks[key];
 				track.sections.clear();
 				if (t.Has("sections") && t["sections"].IsArray())
@@ -158,7 +182,7 @@ namespace ChartLoader
 				e.wait = std::clamp(g["wait"].AsFloat(0.5f), 0.0f, 10.0f);		//下から戻る：上がった所で待つ秒数
 				e.riseSec = std::clamp(g["riseSec"].AsFloat(0.15f), 0.0f, 2.0f);	//下から戻る：下から上がるのにかける秒数
 				//かかるレーン："lanes":[0,1,2]。書いていなければ全レーン（今までの譜面もそのまま）
-				e.lanes = 0x3Fu;
+				e.lanes = (1u << Layout::kMaxLanes) - 1u;	//全部のレーン（12/14 白黒レーン）
 				if (g.Has("lanes") && g["lanes"].IsArray())
 				{
 					e.lanes = 0u;
@@ -253,6 +277,16 @@ namespace ChartLoader
 				note.type = n["type"].AsInt(0);
 				note.time = n["time"].AsFloat(0.0f);
 
+				//白黒の形（12/14 白黒レーン）："layer":"black" なら黒（lane 0＝左・1＝右）。"width" は白の幅
+				if (!Layout::IsLegacy())
+				{
+					const bool black = n.Has("layer") && n["layer"].AsString("white") == "black";
+					if (black) note.lane = Layout::White() + std::clamp(note.lane, 0, Layout::Black() - 1);
+					else note.lane = std::clamp(note.lane, 0, Layout::White() - 1);
+					note.width = black ? 1 : std::clamp(n["width"].AsInt(1), 1, Layout::White() - note.lane);
+					if (note.IsFlick()) note.type = (int)ChartNoteType::TAP;	//フリックは作らない。タップとして読む
+				}
+
 				if (n.Has("spawnTime"))
 					note.spawnTime = n["spawnTime"].AsFloat(-1.0f);
 
@@ -280,6 +314,10 @@ namespace ChartLoader
 					const auto& sp = n["spawnPos"];
 					note.spawnPos = Vector3(-sp["x"].AsFloat(), sp["y"].AsFloat(), sp["z"].AsFloat());
 				}
+				else if (!Layout::IsLegacy())
+				{
+					note.spawnPos = Layout::JudgePos(note.lane);	//白黒の形は形から決める（ハイウェイで奥に出し直す）（12/14 白黒レーン）
+				}
 				else
 				{
 					float laneX = -310.0f + (1660.0f / 6.0f) * note.lane + (1660.0f / 12.0f);
@@ -291,6 +329,10 @@ namespace ChartLoader
 				{
 					const auto& jp = n["judgePos"];
 					note.judgePos = Vector3(-jp["x"].AsFloat(), jp["y"].AsFloat(), jp["z"].AsFloat());
+				}
+				else if (!Layout::IsLegacy())
+				{
+					note.judgePos = Layout::JudgePos(note.lane);	//（12/14 白黒レーン）
 				}
 				else
 				{
@@ -323,7 +365,7 @@ namespace ChartLoader
 						LaneTurn t;
 						t.time = tr["time"].AsFloat(0.0f);
 						t.lane = tr["lane"].AsInt(note.lane);
-						if (t.lane < 0 || t.lane > 5) continue;
+						if (t.lane < 0 || t.lane >= (Layout::IsLegacy() ? 6 : Layout::White())) continue;	//白黒の形では曲がるのは白の中だけ（12/14 白黒レーン）
 						note.turns.push_back(t);
 					}
 					std::sort(note.turns.begin(), note.turns.end(),
@@ -343,7 +385,7 @@ namespace ChartLoader
 		}
 
 		// ── 判定円のキーフレーム読み込み ──
-		if (root.Has("judgeCircles") && root["judgeCircles"].IsArray())
+		if (Layout::IsLegacy() && root.Has("judgeCircles") && root["judgeCircles"].IsArray())	//白黒の形では使わない（12/14 白黒レーン）
 		{
 			for (const auto& jc : root["judgeCircles"].arrayValue)
 			{

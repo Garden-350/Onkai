@@ -1,4 +1,5 @@
-﻿#include "LaneStrips.h"
+﻿#include "Layout.h"
+#include "LaneStrips.h"
 #include "ProcMesh.h"
 #include "Renderer.h"
 #include <algorithm>
@@ -24,7 +25,7 @@ void LaneStrips::Init()
 	mesh.AddQuadIdx(v0, v1, v2, v3);
 	mesh.Build(m_VB, m_IB);
 	m_Count = (unsigned int)mesh.indices.size();
-	m_Laser.Init();	//レーザー（12/2）
+	m_Laser.Init();	//レーザー
 	m_Ready = true;
 }
 
@@ -82,7 +83,7 @@ void LaneStrips::Draw(const std::vector<Lane>& lanes, const LaneShowFrame& f)
 	//増やしたレーン：帯と判定円（元のレーンは JudgeLineGuide が描く）
 	for (const Lane& l : lanes)
 	{
-		if (l.key < 0 || l.key >= 6 || !l.IsCopy()) continue;
+		if (l.key < 0 || l.key >= Layout::Count() || !l.IsCopy()) continue;
 		State s = Evaluate(l, now);
 		if (!s.alive || s.alpha <= 0.01f) continue;
 		if (s.curtainDone && f.isTop && f.isTop(l.key)) s.len = 0.0f;	//幕が開いた後に奥に変更するまでは出さない
@@ -100,7 +101,7 @@ void LaneStrips::Draw(const std::vector<Lane>& lanes, const LaneShowFrame& f)
 		Quad(judge - up * r, right * (2.0f * r), up * (2.0f * r), color, s.alpha, 1);
 	}
 
-	//レーザーで焼き切る（12/2）：t 秒のレーンの形を渡して、作って描く
+	//レーザーで焼き切る：t 秒のレーンの形を渡して、作って描く
 	LaserInput in;
 	in.now = now;
 	in.camPos = f.camPos;
@@ -136,12 +137,12 @@ void LaneStrips::MakeMirrors(const std::vector<Lane>& lanes, const LaneShowFrame
 {
 	out.clear();
 	const float now = f.musicTime;
-	State mainState[6];
-	for (const Lane& l : lanes) if (!l.IsCopy() && l.key >= 0 && l.key < 6) mainState[l.key] = Evaluate(l, now);
+	State mainState[Layout::kMaxLanes];
+	for (const Lane& l : lanes) if (!l.IsCopy() && l.key >= 0 && l.key < Layout::Count()) mainState[l.key] = Evaluate(l, now);
 
 	for (const Lane& l : lanes)
 	{
-		if (!l.IsCopy() || l.key < 0 || l.key >= 6) continue;
+		if (!l.IsCopy() || l.key < 0 || l.key >= Layout::Count()) continue;
 		State s = Evaluate(l, now);
 		if (!s.alive || s.alpha < 0.05f) continue;
 		const State& m = mainState[l.key];

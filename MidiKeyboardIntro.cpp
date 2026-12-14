@@ -30,11 +30,13 @@ namespace
 	constexpr float kGuideAlpha = 0.85f;
 
 	//レーンの色
-	const Vector3 kLaneColors[MidiLanes::kLanes] =
+	const Vector3 kLaneColorsOld[MidiLanes::kLanes] =
 	{
 		{ 0.35f, 0.65f, 1.00f }, { 0.40f, 0.90f, 0.75f }, { 0.75f, 0.90f, 0.35f },
 		{ 1.00f, 0.80f, 0.30f }, { 1.00f, 0.50f, 0.40f }, { 0.90f, 0.45f, 0.95f },
 	};
+	//レーンの色
+	Vector3 LaneColorOf(int lane) { return Layout::IsLegacy() ? kLaneColorsOld[std::clamp(lane, 0, 5)] : Layout::Color(lane); }
 
 	bool IsBlack(int note) { const int pc = note % 12; return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10; }
 	float Clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
@@ -96,7 +98,7 @@ void MidiKeyboardIntro::Draw(Camera* cam)
 		if (k.block) continue;
 		float dy, a; rise(i, dy, a);
 		if (a <= 0.001f) continue;
-		const Vector3 lc = k.lane >= 0 ? kLaneColors[k.lane] : white;
+		const Vector3 lc = k.lane >= 0 ? LaneColorOf(k.lane) : white;
 		const bool down = MidiLanes::IsNoteDown(k.note);
 		const Vector3 c = Lerp3(white, lc, down ? 0.85f : 0.22f);
 		const float sink = down ? 3.0f : 0.0f;	//押すと少し沈む
@@ -109,13 +111,13 @@ void MidiKeyboardIntro::Draw(Camera* cam)
 		if (!k.block) continue;
 		float dy, a; rise(i, dy, a);
 		if (a <= 0.001f) continue;
-		const Vector3 lc = k.lane >= 0 ? kLaneColors[k.lane] : black;
+		const Vector3 lc = k.lane >= 0 ? LaneColorOf(k.lane) : black;
 		const bool down = MidiLanes::IsNoteDown(k.note);
 		const Vector3 c = down ? lc * 0.95f : Lerp3(black, lc, 0.18f);
 		AddQuad(k.x, dy + (down ? 2.0f : 0.0f), k.x + k.w, dy + kBlackH, Vector4(c.x, c.y, c.z, a));
 	}
 	//レーンの帯
-	for (int l = 0; l < MidiLanes::kLanes; l++)
+	for (int l = 0; l < Layout::Count(); l++)
 	{
 		int lo, hi; MidiLanes::LaneRange(l, lo, hi);
 		float x0 = 1e9f, x1 = -1e9f; int last = 0;
@@ -129,7 +131,7 @@ void MidiKeyboardIntro::Draw(Camera* cam)
 		float dy, a; rise(last, dy, a);
 		if (a <= 0.001f) continue;
 		const bool down = MidiLanes::IsLaneDown(l);
-		const Vector3 lc = kLaneColors[l];
+		const Vector3 lc = LaneColorOf(l);
 		const float h = down ? 9.0f : 6.0f;
 		const Vector3 c = down ? Lerp3(lc, Vector3(1, 1, 1), 0.4f) : lc;
 		AddQuad(x0 + 2.0f, dy - 8.0f - h, x1 - 2.0f, dy - 8.0f, Vector4(c.x, c.y, c.z, a));

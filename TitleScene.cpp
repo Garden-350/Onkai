@@ -7,13 +7,14 @@
 #include "ScreenFade.h"
 #include "Oto.h"
 #include "Kosenjou.h"	//古戦場のワンシーン（空・影・花）
-#include "LightBars.h"	//光の柱（12/7）
+#include "LightBars.h"	//光の柱
 #include "PianoIO.h"	//ピアノの音と MIDI 鍵盤
 #include "TextSprite.h"
 #include "Application.h"
 #include <algorithm>
 #include <cmath>
 #include "PetalStorm.h"
+#include "SunBeams.h"
 
 namespace
 {
@@ -30,7 +31,7 @@ namespace
 	constexpr float kSunElev = 0.08f;	//太陽の高さ（ラジアン）。0.70 ≒ 40° で昼、0.15 ≒ 9° で夕方の金色の光
 	constexpr float kSunSide = 1.4f;	//太陽を「カメラの方」から横へずらす角度。0 だと真正面からでのっぺりする
 	const Vector3 kTitlePos(330.0f, 140.0f, 240.0f);		//タイトルの真ん中（画面の右上あたり）
-	constexpr float kTitleScale = 20.0f;
+	constexpr float kTitleScale = 10.0f;
 	constexpr float kFadeInSec = 1.5f;						//黒から明けるまで
 	constexpr float kSpotHeight = 6.0f;	//スポットライトの高さ（m）
 	constexpr float kSpotPower = 2.5f;	//白い光の強さ
@@ -75,6 +76,7 @@ namespace
 	constexpr float kStormWind = 4.0f;		//花吹雪の間、花畑の風をここまで強くする（いつもは 1）
 	constexpr float kBeamPower = 1.0f;		//朝日の光の筋の強さ（0 で消える）
 	constexpr float kEnvProbeUp = 0.3f;		//空の映りこみを撮る場所：ピアノの真ん中から上へ何 m
+	constexpr float kLogoLift = 0.5f;
 }
 
 // コンストラクタ
@@ -113,17 +115,22 @@ void TitleScene::PlayPose(DirectX::SimpleMath::Vector3& eye, DirectX::SimpleMath
 // 初期化
 void TitleScene::Init()
 {
+	sound.Init();
+	sound.Play(SOUND_NATURE_2);
+	sound.SetVolume(SOUND_NATURE_2, 0.3f);
+
 	Renderer::SetDepthEnable(true);
 	Game* g = Game::GetInstance();
 	g->GetCamera()->SetFixedPose(Vector3(0.0f, 0.0f, -10.0f), Vector3(0.0f, 0.0f, 0.0f));
 
-	//古戦場（空・地面・影・花）。タイトルより先に描くので、一番先に足す
+	//古戦場（空・地面・影・花）。タイトルより先に描くので一番先に足す
 	m_Kosenjou = Game::GetInstance()->AddObject<Kosenjou>();
 	m_MySceneObjects.emplace_back(m_Kosenjou);
 	m_Elapsed = 0.0f;
 	m_Kosenjou->SetBuiltIn(Kosenjou::BuiltIn::Traveler, false);
 	m_Kosenjou->SetBuiltIn(Kosenjou::BuiltIn::Weapons, false);	//剣（「戦いのあとの丘」にしたい時は true に）
 	m_Kosenjou->SetBuiltIn(Kosenjou::BuiltIn::Ruins, false);
+	m_Kosenjou->SetGroundTexture("assets/texture/ground.jpg", 1600.0f);	//地面の絵。1600 = 絵1枚が地面の1600四方
 
 	//ピアノ
 	{
@@ -140,7 +147,8 @@ void TitleScene::Init()
 		m_Kosenjou->SetMoonDir(toMoon);
 	}
 
-	Oto::SetLogoPosition(kTitlePos);
+	const Vector3 c = m_Piano.Center();
+	Oto::SetLogoPosition(Vector3(c.x, m_Piano.LidTip().y + kLogoLift * kMeter, c.z));
 	Oto::SetLogoScale(kTitleScale);
 	Oto::SetLogoAxis(Vector3(0.0f, 0.0f, 0.0f));
 	Oto::SetLogoRotation(Vector3(0.0f, 0.0f, 0.0f));
@@ -160,7 +168,7 @@ void TitleScene::Init()
 	addPart("assets/model/title/kai_soto.fbx", Vector3(0.0f, 0.0f, -0.6f), nullptr);	//廻の外の円：ゆっくり右回り
 	addPart("assets/model/title/kai_uti.fbx", Vector3(0.0f, 0.0f, 1.2f), nullptr);	//廻の内の円：逆向きに少し速く
 
-	//建物（城）：夜のたいまつつき（12/1 のまま）
+	//建物（城）
 	{
 		Kosenjou::ModelDesc d;
 		d.file = "assets/model/siro/cassle.obj";
@@ -193,6 +201,15 @@ void TitleScene::Init()
 	m_Bars->SetMeter(kMeter);
 	m_MySceneObjects.emplace_back(m_Bars);
 
+	//ゴッドレイ
+	m_Beams = Game::GetInstance()->AddObject<SunBeams>();
+	m_Beams->Setup(m_Kosenjou, m_Piano.Center());
+	m_Beams->SetPower(kBeamPower);
+	m_Beams->SetViewFrom(m_CamEye);
+	m_MySceneObjects.emplace_back(m_Beams);
+
+	m_Kosenjou->SetEnvProbe(m_Piano.Center() + Vector3(0.0f, kEnvProbeUp * kMeter, 0.0f));
+
 	//ピアノの音と MIDI 鍵盤（2 回目からは何もしない）
 	PianoIO::Get().Init("assets/sound/piano.sf2");
 
@@ -213,7 +230,7 @@ void TitleScene::Init()
 		m_MySceneObjects.emplace_back(m_MenuCursor);
 		TextTexture::Style hs; hs.size = 16; hs.color = 0xAEB8CC;
 		m_KeyHint = Game::GetInstance()->AddObject<TextSprite>();
-		m_KeyHint->SetText("↑↓：えらぶ　Enter：決定　　Z〜M・Q〜P：ピアノ　Space：ペダル", hs);
+		m_KeyHint->SetText("↑↓：えらぶ　Enter：決定　　ZからM・QからP：ピアノ　Space：ペダル", hs);
 		m_KeyHint->SetAnchor(0.5f, 0.5f);
 		m_MySceneObjects.emplace_back(m_KeyHint);
 	}
@@ -235,7 +252,6 @@ void TitleScene::Init()
 void TitleScene::UpdateMenu(float dt)
 {
 	(void)dt;
-	if (Input::GetKeyTrigger(VK_UP) || Input::GetKeyTrigger(VK_DOWN)) m_Menu = 1 - m_Menu;	//2 つなので、どちらでも入れかわる
 
 	//並べる（画面の大きさが変わってもいいように毎回）
 	const float sw = (float)Application::GetWidth(), sh = (float)Application::GetHeight();
@@ -352,15 +368,17 @@ void TitleScene::Update()
 	// ---- カメラ：矢印キーで、見る先のまわりをまわる。Backspace で元の場所へ（R はピアノの鍵盤になったので） ----
 	{
 		const float kCamTurnSpeed = 0.6f;		//1 秒に何ラジアンまわすか
-		const float kCamYawMax = 0.7f;			//横にまわせる最大
+		const float kCamYawMax = 1.7f;			//横にまわせる最大
 		const float kCamPitchMin = -0.08f;		//下げられる最大
-		const float kCamPitchMax = 0.5f;		//上げられる最大
+		const float kCamPitchMax = 3.5f;		//上げられる最大
 		const float kCamSmooth = 4.0f;			//追いつく速さ（大きいほどきびきび）
+
+		const bool shift = Input::GetKeyPress(VK_SHIFT);
 		if (Input::GetKeyPress(VK_LEFT))  m_CamYawGoal += kCamTurnSpeed * dt;
 		if (Input::GetKeyPress(VK_RIGHT)) m_CamYawGoal -= kCamTurnSpeed * dt;
-		if (Input::GetKeyPress(VK_UP))    m_CamPitchGoal += kCamTurnSpeed * dt;
-		if (Input::GetKeyPress(VK_DOWN))  m_CamPitchGoal -= kCamTurnSpeed * dt;
-		if (Input::GetKeyTrigger(VK_BACK)) { m_CamYawGoal = 0.0f; m_CamPitchGoal = 0.0f; }
+		if (shift && Input::GetKeyPress(VK_UP))   m_CamPitchGoal += kCamTurnSpeed * dt;
+		if (shift && Input::GetKeyPress(VK_DOWN)) m_CamPitchGoal -= kCamTurnSpeed * dt;
+
 		m_CamYawGoal = std::clamp(m_CamYawGoal, -kCamYawMax, kCamYawMax);
 		m_CamPitchGoal = std::clamp(m_CamPitchGoal, kCamPitchMin, kCamPitchMax);
 		const float follow = 1.0f - std::exp(-dt * kCamSmooth);
@@ -415,7 +433,7 @@ void TitleScene::Update()
 	{
 		m_FadeAlpha -= dt / kFadeInSec;
 		if (m_FadeAlpha < 0.0f) m_FadeAlpha = 0.0f;
-		if (Input::GetKeyTrigger(VK_UP) || Input::GetKeyTrigger(VK_DOWN)) m_Menu = 1 - m_Menu;	//2 つなので、どちらでも入れかわる
+		if (Input::GetKeyTrigger(VK_UP) || Input::GetKeyTrigger(VK_DOWN)) m_Menu = 1 - m_Menu;	//2つなので、どちらでも入れかわる
 		const float s = m_PlayBlend * m_PlayBlend * (3.0f - 2.0f * m_PlayBlend);
 		UpdateMenu((1.0f - m_FadeAlpha) * (1.0f - kMenuHideOnPlay * s));	//明けるにつれて出る・弾いている間はうすく
 		if (Input::GetKeyTrigger(VK_RETURN))
@@ -446,6 +464,7 @@ void TitleScene::Update()
 		}
 		if (m_FadeAlpha >= 1.0f)
 		{
+			sound.Stop(SOUND_NATURE_2);
 			Game::GetInstance()->ChangeScene((SceneName)m_NextScene);
 			return;
 		}

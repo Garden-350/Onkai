@@ -16,7 +16,7 @@ struct MidiEvent
 	uint8_t status = 0;	//0x90 押した /0x80 離した /0x60 つまみ・ペダル
 	uint8_t data1 = 0;	//鍵盤の番号(60=真ん中ド)ペダルの時は64=右ペダル
 	uint8_t data2 = 0;	//強さ
-	uint8_t qpc = 0;	//鍵盤から届いた時刻
+	int64_t qpc = 0;	//鍵盤から届いた時刻
 
 	bool IsNoteOn() const { return (status & 0xF0) == 0x90 && data2 > 0; }
 	//強さ0の「押した」は「離した」と同じ意味

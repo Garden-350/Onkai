@@ -428,12 +428,14 @@ void Sound::StopDynamic()
 void Sound::PauseDynamic()
 {
 	if (!m_pDynamicVoice) return;
+	const UINT32 sampleRate = m_dynamicWfx.Format.nSamplesPerSec;
+	m_dynamicPlayPos = (UINT32)(GetDynamicPlaySeconds() * sampleRate);
 	m_pDynamicVoice->Stop(0);
 	m_dynamicPlaying = false;
 
-	XAUDIO2_VOICE_STATE state;
-	m_pDynamicVoice->GetState(&state);
-	m_dynamicPlayPos = (UINT32)state.SamplesPlayed;
+	//XAUDIO2_VOICE_STATE state;
+	//m_pDynamicVoice->GetState(&state);
+	//m_dynamicPlayPos = (UINT32)state.SamplesPlayed;
 }
 
 void Sound::ResumeDynamic()

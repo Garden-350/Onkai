@@ -44,6 +44,10 @@ private:
 
 	//今のカメラ
 	CameraPose DefaultCameraPose();
+
+	bool m_OpenMenu;
+	int nowNumber = 0;	//メニューを開いてるときの矢印かなにかの画像の位置
+	int kCount = 3;
 public:
 	Stage1Scene(); // コンストラクタ
 	~Stage1Scene(); // デストラクタ

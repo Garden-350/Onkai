@@ -21,7 +21,7 @@ namespace
 	constexpr float kStagger = 0.035f;		//となりの鍵盤が浮かぶまでの間（秒）。36 鍵で約 1.3 秒
 	constexpr float kRiseSec = 0.40f;		//1 本が浮かび上がるのにかける秒
 	constexpr float kRisePx = 70.0f;		//どれだけ下から上がってくるか
-	constexpr float kHoldSec = 1.2f;		//出そろってから、すみへ動くまで
+	constexpr float kHoldSec = 1.2f;		//出そろってから、すみへ動くまでkklddsssss
 	constexpr float kMoveSec = 0.6f;		//すみへ動くのにかける秒
 	constexpr bool  kStayAsGuide = true;	//true：すみに小さく残す　false：消す
 	constexpr float kGuideScale = 0.45f;	//すみに残す時の大きさ

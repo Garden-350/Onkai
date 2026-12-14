@@ -80,7 +80,6 @@ public:
 	// 旅人の立つ所（左右を入れかえる前）
 	static DirectX::SimpleMath::Vector3 TravelerPos();
 
-	// ---- 丘の上のピアノ（12/7） ----
 	//   丘：ピアノを置く所を、まわりより少し高くする（GroundHeight に足す。shader\kosenjouCommon.hlsl の GroundHeightAt にも同じ数を書く）
 	static constexpr float kHillX = 0.0f, kHillZ = 120.0f;	// 丘のてっぺん（x, z）
 	static constexpr float kHillHeight = 70.0f;			// 丘の高さ（70 ≒ 1.3m）
@@ -102,6 +101,13 @@ public:
 		float softDeg = 8.0f;	//縁のぼかし
 	};
 	void SetExtraLights(const std::vector<ExtraLight>& lights) { m_ExtraLights = lights; }
+
+	void SetEnvProbe(const DirectX::SimpleMath::Vector3& pos) { m_EnvPos = pos; m_EnvWanted = true; m_EnvReady = false; m_EnvWait = 0; }
+	void RecaptureEnv() { m_EnvReady = false; m_EnvWait = 0; }	// 時間や物を変えた時に、写し直す
+
+	DirectX::SimpleMath::Vector3 GetSunDir() const { return DirectX::SimpleMath::Vector3(m_CB.sunDir.x, m_CB.sunDir.y, m_CB.sunDir.z); }		// 地面 → 太陽
+	DirectX::SimpleMath::Vector3 GetSunGlow() const { return DirectX::SimpleMath::Vector3(m_CB.sunGlow.x, m_CB.sunGlow.y, m_CB.sunGlow.z); }	// 太陽のまわりの光の色
+	DirectX::SimpleMath::Vector3 GetFogColor() const { return DirectX::SimpleMath::Vector3(m_CB.fogColor.x, m_CB.fogColor.y, m_CB.fogColor.z); }	// かすみの色
 
 private:
 	// シェーダーに送る値（b7）。シェーダーの kosenjouCommon.hlsl と同じ並びにする
@@ -162,7 +168,7 @@ private:
 	void DrawModels(const DirectX::SimpleMath::Matrix& side, bool shadowPass);
 	bool Shown(BuiltIn which) const { return m_Show[(int)which]; }
 
-	// 夜の明かり（12/1）
+	// 夜の明かり
 	struct ModelLight { int model; DirectX::SimpleMath::Vector3 local; DirectX::SimpleMath::Color color; float radius; };
 	struct Flame { DirectX::SimpleMath::Vector3 pos; float size; };
 	void BuildLamps();
@@ -209,9 +215,25 @@ private:
 	float m_Wind = 1.0f;
 	float m_Time = 0.0f;
 
-	// 丘の上のピアノ（12/7）
+	// 丘の上のピアノ
 	DirectX::SimpleMath::Vector3 m_MoonDir = DirectX::SimpleMath::Vector3(0.0f, 0.3f, 1.0f);
 	bool m_UseMoonDir = false;
 	std::vector<std::function<void()>> m_DrawHooks;
 	std::vector<ExtraLight> m_ExtraLights;
+
+	static constexpr int kEnvSize = 128;	// 1 面の大きさ（ピクセル）
+	void CreateEnvResources();
+	void CaptureEnv(Camera* cam, const DirectX::SimpleMath::Matrix& side);	// 6 方向に写して、ぼかした絵（ミップ）も作る
+	void DrawWorld(const DirectX::SimpleMath::Matrix& side);			// 地面・物・花（ピアノなどのフックは描かない）
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> m_EnvTex;
+	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_EnvSRV;
+	Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_EnvRTV[6];
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> m_EnvDepth;
+	Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_EnvDSV;
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> m_EnvSampler;
+	DirectX::SimpleMath::Vector3 m_EnvPos;
+	bool m_EnvWanted = false;	// SetEnvProbe が呼ばれたか
+	bool m_EnvReady = false;	// 写し終わったか
+	int m_EnvWait = 0;			// 写すまで待ったフレーム（影と空が落ち着いてから写す）
+	int m_EnvMips = 1;
 };

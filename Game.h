@@ -50,6 +50,8 @@ private:
 	std::string m_SelectedChart = "beam_2";
 	std::map<std::string, int> m_BestScores;	//曲名->その曲の自己べ
 
+	int m_PauseIndex = 0;	//ポーズで選んでるもの
+
 	bool m_AutoMode = false;
 	bool m_NoiseMode = false;
 	bool m_Paused = false;
@@ -60,6 +62,9 @@ private:
 public:
 	Game(); // コンストラクタ
 	~Game(); // デストラクタ
+
+	int GetPauseIndex() const { return m_Instance->m_PauseIndex; }
+	void SetPaused(bool on);
 
 	static void Init(); // 初期化
 	static void Update(); // 更新

@@ -75,7 +75,7 @@ namespace
 
 		Vector3 screenPos;
 		DirectX::XMStoreFloat3(&screenPos, projected);
-		// スクリーン座標(左上原点)→Texture2D座標系(中心原点、Y上向き正)へ変換
+		// スクリーン座標(左上原点)->Texture2D座標系(中心原点、Y上向き正)へ変換
 		return Vector3(screenPos.x - screenW * 0.5f, screenH * 0.5f - screenPos.y, 0.0f);
 	}
 }
@@ -147,37 +147,37 @@ void ChartObject::Init()
 	m_NoiseMode = Game::GetInstance()->IsNoiseMode();
 	m_JudgeSystem.SetOnJudge([this](int laneIndex, int rank, bool isLong) { OnJudge(laneIndex, rank, isLong); });
 	m_JudgeSystem.SetOnChargeHit([this](int rank) { m_Special.AddHit(rank, true); });
-	static bool s_AuraInited = false;
-	if (!s_AuraInited)
-	{
-		ChargeAura::Instance().Init();
-		s_AuraInited = true;
-	}
-	m_Special.SetOnChargeStart([this]()
-		{
-			ChargeAura::Instance().Start();
-		});
-	m_Special.SetOnFire([this](float ratio)
-		{
-			ChargeAura::Instance().Release();
-			if (!m_EnemyRef) return;
+	//static bool s_AuraInited = false;
+	//if (!s_AuraInited)
+	//{
+	//	ChargeAura::Instance().Init();
+	//	s_AuraInited = true;
+	//}
+	//m_Special.SetOnChargeStart([this]()
+	//	{
+	//		ChargeAura::Instance().Start();
+	//	});
+	//m_Special.SetOnFire([this](float ratio)
+	//	{
+	//		ChargeAura::Instance().Release();
+	//		if (!m_EnemyRef) return;
 
-			//オートプレイは必ず弱点を狙う
-			if (m_AutoMode) m_WeakPoint.SetAim(m_WeakPoint.GetWeakLane());
+	//		//オートプレイは必ず弱点を狙う
+	//		if (m_AutoMode) m_WeakPoint.SetAim(m_WeakPoint.GetWeakLane());
 
-			int aim = m_WeakPoint.GetAim();
-			bool critical = (aim == m_WeakPoint.GetWeakLane());
+	//		int aim = m_WeakPoint.GetAim();
+	//		bool critical = (aim == m_WeakPoint.GetWeakLane());
 
-			constexpr float kFromUp = 40.0f;	//プレイヤーのどれだけ上から撃つか
-			constexpr float kToUp = 50.0f;		//敵の中心のどれだけ上に当てるか
-			Vector3 from = m_PlayerRef ? m_PlayerRef->GetPosition() + Vector3(0.0f, kFromUp, 0.0f)
-				: Vector3(0.0f, 0.0f, -300.0f);
-			Vector3 to = m_EnemyRef->GetPosition() + Vector3(0.0f, kToUp, 0.0f);	//ビームは必ず敵のど真ん中へ
+	//		constexpr float kFromUp = 40.0f;	//プレイヤーのどれだけ上から撃つか
+	//		constexpr float kToUp = 50.0f;		//敵の中心のどれだけ上に当てるか
+	//		Vector3 from = m_PlayerRef ? m_PlayerRef->GetPosition() + Vector3(0.0f, kFromUp, 0.0f)
+	//			: Vector3(0.0f, 0.0f, -300.0f);
+	//		Vector3 to = m_EnemyRef->GetPosition() + Vector3(0.0f, kToUp, 0.0f);	//ビームは必ず敵のど真ん中へ
 
-			m_WeakPoint.OnFired();
-			m_SpecialBeam.Fire(from, to, ratio, critical);	//ダメージは当たった瞬間（SetOnHit）
-			sound.Play(SOUND_BEAM_FIRING);
-		});
+	//		m_WeakPoint.OnFired();
+	//		m_SpecialBeam.Fire(from, to, ratio, critical);	//ダメージは当たった瞬間（SetOnHit）
+	//		sound.Play(SOUND_BEAM_FIRING);
+	//	});
 	//発射が終わった：弱点を普段の切り替えに戻す
 	m_Special.SetOnFinish([this]()
 		{
@@ -542,6 +542,8 @@ bool ChartObject::LoadChart(const std::string& name)
 	m_Bpm = result.bpm;
 	m_BeatsPerBar = result.beatsPerBar;
 	m_AudioFile = result.audioFile;
+	m_KeySound.Init();
+	m_KeySound.SetKeys(result.keys);
 
 	// ── 音声ファイルの読み込み ──
 	if (!m_AudioFile.empty())
@@ -567,7 +569,7 @@ bool ChartObject::LoadChart(const std::string& name)
 	m_ScoreDisplay.SetValue(0, true);
 
 	m_Special.Reset(m_TotalNote);
-	ChargeAura::Instance().Cancel();
+	//ChargeAura::Instance().Cancel();
 	m_SpecialBeam.Cancel();
 	m_WeakPoint.Reset();
 	m_AttackOrbs.Clear();
@@ -618,8 +620,21 @@ void ChartObject::AddPauseOffset(std::chrono::steady_clock::duration offset)
 	m_LastUpdateClock += offset;
 }
 
+void ChartObject::PauseMusic()
+{
+	StopLongSounds();
+	if (m_AudioStarted) sound.PauseDynamic();
+}
+
+void ChartObject::ResumeMusic(std::chrono::steady_clock::duration paused)
+{
+	AddPauseOffset(paused);
+	if (m_AudioStarted && !IsAudioFinish()) sound.ResumeDynamic();
+}
+
 void ChartObject::StopLongSounds()
 {
+	m_KeySound.StopAll();
 	sound.Stop(SOUND_CHARGE);
 }
 
@@ -892,6 +907,7 @@ void ChartObject::Update()
 		std::chrono::duration<float>(nowClock - m_StartClock).count();
 
 	m_MusicTime = elapsed - m_StartDelay - m_CountInTime + m_PlayFrom;
+	m_KeySound.Update(m_MusicTime);	//止める時刻が来た音を止める
 
 	if (m_PlayFrom > 0.0f && m_LastBeatIndex < 0 && m_Bpm > 0.0f && m_MusicTime >= 0.0f)
 		m_LastBeatIndex = (long long)std::floor(m_MusicTime / (60.0f / m_Bpm)) - 1;
@@ -1076,38 +1092,38 @@ void ChartObject::Update()
 	m_ComboHud.Update(deltaTime);
 
 	//音の盛り上げ
-	m_Hype.Update(deltaTime, m_JudgeSystem.GetComboCount());
-	const float h = m_Hype.Get01();
-	{
-		//盛り上がるほど曲の高い音が聞こえる
-		float hz = 0.0f;	//0=フィルターなし
-		if (h < 0.999f) hz = kLowPassMinHz * std::pow(kLowPassOpenHz / kLowPassMinHz, h);
-		if (std::fabs(hz - m_LastLowPass) > 1.0f)
-		{
-			sound.SetLowPassDynamic(hz);
-			m_LastLowPass = hz;
-		}
-	}
+	//m_Hype.Update(deltaTime, m_JudgeSystem.GetComboCount());
+	//const float h = m_Hype.Get01();
+	//{
+	//	//盛り上がるほど曲の高い音が聞こえる
+	//	float hz = 0.0f;	//0=フィルターなし
+	//	if (h < 0.999f) hz = kLowPassMinHz * std::pow(kLowPassOpenHz / kLowPassMinHz, h);
+	//	if (std::fabs(hz - m_LastLowPass) > 1.0f)
+	//	{
+	//		sound.SetLowPassDynamic(hz);
+	//		m_LastLowPass = hz;
+	//	}
+	//}
 
-	if (m_NoiseMode)
-	{
-		//ノイズ
-		{
-			bool musicOn = m_NoiseMode && m_AudioStarted && !m_AudioFile.empty() && !IsAudioFinish();
-			if (musicOn && !m_NoisePlaying)
-			{
-				sound.Play(SOUND_NOISE);
-				m_NoisePlaying = true;
-			}
-			else if (!musicOn && m_NoisePlaying)
-			{
-				sound.Stop(SOUND_NOISE);
-				m_NoisePlaying = false;
-			}
-			float quiet = 1.0f - h;	//盛り上がってない度合い1->0
-			sound.SetVolume(SOUND_NOISE, kNoiseVolume * quiet * quiet);
-		}
-	}
+	//if (m_NoiseMode)
+	//{
+	//	//ノイズ
+	//	{
+	//		bool musicOn = m_NoiseMode && m_AudioStarted && !m_AudioFile.empty() && !IsAudioFinish();
+	//		if (musicOn && !m_NoisePlaying)
+	//		{
+	//			sound.Play(SOUND_NOISE);
+	//			m_NoisePlaying = true;
+	//		}
+	//		else if (!musicOn && m_NoisePlaying)
+	//		{
+	//			sound.Stop(SOUND_NOISE);
+	//			m_NoisePlaying = false;
+	//		}
+	//		float quiet = 1.0f - h;	//盛り上がってない度合い1->0
+	//		sound.SetVolume(SOUND_NOISE, kNoiseVolume * quiet * quiet);
+	//	}
+	//}
 
 
 	m_ScoreDisplay.SetValue(ScoreRule::Calc(
@@ -1237,35 +1253,38 @@ void ChartObject::Update()
 	UpdateLongSounds();
 
 	//ロングノーツの盾に始まり、曲がり、終点を知らせる
-	UpdateLongShield();
+	if (m_isBattle)
+	{
+		UpdateLongShield();
+	}
 
 	//必殺技発動
 	//最後に押したレーンを覚える（チャージ中でロック前なら、狙いもそのレーンへ動く）
-	for (int lane = 0; lane < 6; lane++)
-	{
-		if (Input::GetKeyTrigger(kLaneKeys[lane]))
-		{
-			m_LastPressedLane = lane;
-			m_WeakPoint.SetAim(lane);
-		}
-	}
+	//for (int lane = 0; lane < 6; lane++)
+	//{
+	//	if (Input::GetKeyTrigger(kLaneKeys[lane]))
+	//	{
+	//		m_LastPressedLane = lane;
+	//		m_WeakPoint.SetAim(lane);
+	//	}
+	//}
 
 	//Space：溜め中なら発動、チャージ中ならロックオン
-	if (Input::GetKeyTrigger(VK_SPACE))
-	{
-		if (m_Special.GetState() == SpecialMove::State::Gauge)
-		{
-			if (m_Special.TryActivate(m_MusicTime, m_Bpm, m_BeatsPerBar, m_Notes))
-			{
-				m_JudgeSystem.SetMissFressWindow(m_Special.GetChargeStart(), m_Special.GetChargeEnd());
-				m_WeakPoint.BeginSpecial(m_MusicTime, m_Special.GetChargeEnd(), m_LastPressedLane);
-			}
-		}
-		else if (m_WeakPoint.Lock())
-		{
-			sound.Play(SOUND_BEAM_DECITION);	//ロックオンの音
-		}
-	}
+	//if (Input::GetKeyTrigger(VK_SPACE))
+	//{
+	//	if (m_Special.GetState() == SpecialMove::State::Gauge)
+	//	{
+	//		if (m_Special.TryActivate(m_MusicTime, m_Bpm, m_BeatsPerBar, m_Notes))
+	//		{
+	//			m_JudgeSystem.SetMissFressWindow(m_Special.GetChargeStart(), m_Special.GetChargeEnd());
+	//			m_WeakPoint.BeginSpecial(m_MusicTime, m_Special.GetChargeEnd(), m_LastPressedLane);
+	//		}
+	//	}
+	//	else if (m_WeakPoint.Lock())
+	//	{
+	//		sound.Play(SOUND_BEAM_DECITION);	//ロックオンの音
+	//	}
+	//}
 	m_Special.Update(deltaTime, m_MusicTime);
 	m_SpecialBeam.Update(deltaTime);
 	// 判定円の位置を渡す（弱点のレーンの判定円に印を出すため）
@@ -1276,7 +1295,7 @@ void ChartObject::Update()
 	m_AttackOrbs.Update(deltaTime);
 	m_ImpactFx.Update(deltaTime);
 	m_SpGauge.Update(deltaTime, m_Special);
-	ChargeAura::Instance().Update(deltaTime, m_Special.GetChargeProgress(m_MusicTime));
+	//ChargeAura::Instance().Update(deltaTime, m_Special.GetChargeProgress(m_MusicTime));
 
 	// 判定済み(judged=true)になったノーツをまとめて削除
 	// （TAPの判定はJudgeLaneで即座にjudged=trueにするが、実削除はここでまとめて行う）
@@ -1329,6 +1348,7 @@ void ChartObject::Update()
 void ChartObject::OnJudge(int laneIndex, int rank, bool isLong)
 {
 	m_Special.AddHit(rank, false);
+	m_KeySound.OnHit(m_MusicTime, laneIndex, rank, isLong);	//キー音
 	m_ComboHud.TriggerComboPop();
 	if (isLong || kTapBarrier)  m_ComboHud.TriggerBarrier(laneIndex);
 	if (kTapRankText) m_ComboHud.TriggerRankPop(laneIndex, rank);
@@ -2269,14 +2289,14 @@ void ChartObject::Draw(Camera* cam)
 	}
 
 	//戦闘の演出：HUDより先に描いて上に来るように
-	m_LongShield.Draw(cam);
-	m_WeakPoint.Draw(cam);
-	m_AttackOrbs.Draw(cam);
-	m_SpecialBeam.Draw(cam);
+	//m_LongShield.Draw(cam);
+	//m_WeakPoint.Draw(cam);
+	//m_AttackOrbs.Draw(cam);
+	//m_SpecialBeam.Draw(cam);
 
 	m_ImpactFx.Draw(cam);
-	m_EnemyHp.Draw(cam);
-	m_SpGauge.Draw(cam);
+	//m_EnemyHp.Draw(cam);
+	//m_SpGauge.Draw(cam);
 	m_ScoreDisplay.Draw(cam);
 	cam->SetCamera(0);
 }

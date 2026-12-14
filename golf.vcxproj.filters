@@ -130,6 +130,15 @@
     <FxCompile Include="shader\petalPS.hlsl">
       <Filter>リソースファイル</Filter>
     </FxCompile>
+    <FxCompile Include="shader\sunBeamPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\kosenjouFlowerPS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\kosenjouFlowerVS.hlsl">
+      <Filter>リソースファイル</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ChartObject.cpp">
@@ -458,6 +467,7 @@
     </ClCompile>
     <ClCompile Include="PetalStorm.cpp" />
     <ClCompile Include="SunBeams.cpp" />
+    <ClCompile Include="KeySound.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ChartObject.h">
@@ -840,6 +850,10 @@
     </ClInclude>
     <ClInclude Include="PetalStorm.h" />
     <ClInclude Include="SunBeams.h" />
+    <ClInclude Include="KeySound.h" />
+    <ClInclude Include="Layout.h">
+      <Filter>ヘッダーファイル\Appli</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="ソースファイル">

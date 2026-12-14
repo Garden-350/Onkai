@@ -169,6 +169,7 @@
     <ClCompile Include="JudgeLineGuide.cpp" />
     <ClCompile Include="JudgeSquareFx.cpp" />
     <ClCompile Include="JudgeSystem.cpp" />
+    <ClCompile Include="KeySound.cpp" />
     <ClCompile Include="KeyTexture.cpp" />
     <ClCompile Include="Kosenjou.cpp" />
     <ClCompile Include="LakeGrass.cpp" />
@@ -283,6 +284,7 @@
     <ClInclude Include="JudgeLineGuide.h" />
     <ClInclude Include="JudgeSquareFx.h" />
     <ClInclude Include="JudgeSystem.h" />
+    <ClInclude Include="KeySound.h" />
     <ClInclude Include="KeyTexture.h" />
     <ClInclude Include="Kosenjou.h" />
     <ClInclude Include="LakeGrass.h" />
@@ -294,6 +296,7 @@
     <ClInclude Include="LaserCut.h" />
     <ClInclude Include="LaserCutFx.h" />
     <ClInclude Include="LaserCutMesh.h" />
+    <ClInclude Include="Layout.h" />
     <ClInclude Include="LicenseScene.h" />
     <ClInclude Include="LightBars.h" />
     <ClInclude Include="LongBeamRibbon.h" />
@@ -443,6 +446,18 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
+    <FxCompile Include="shader\kosenjouFlowerPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\kosenjouFlowerVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
     <FxCompile Include="shader\kosenjouPS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
@@ -568,6 +583,12 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="shader\spotlightPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="shader\sunBeamPS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>

@@ -13,7 +13,6 @@ using namespace DirectX::SimpleMath;
 namespace
 {
 	constexpr float kPi = 3.14159265f;
-
 	// ---- いじりやすい数字 ----
 	const Vector3 kTravelerXZ(260.0f, 0.0f, 40.0f);		// 旅人の立つ所（x, z）。左右を入れかえると x が反対になる
 	const Vector3 kCityCenter(-380.0f, 0.0f, 560.0f);	// 魔法都市の真ん中（x, z）
@@ -31,7 +30,6 @@ namespace
 	constexpr bool kFlowerShadow = true;			// 花と草も影を落とすか（12/1。false で前と同じ）
 	const Color kSoil(0.34f, 0.31f, 0.22f, 1.0f);	// 地面の色（絵を貼っていない時）
 
-	// ---- 夜（12/1） ----
 	constexpr float kMoonPower = 2.95f;						// 月の光の強さ（前は 0.55）
 	const Vector3 kNightAmbient(0.045f, 0.055f, 0.095f);	// 夜のまわりの明るさの下限（真っ暗にならないように）
 	// 篝火の場所（x, z）。左右の入れかえで一緒に反対側へ行く。消すのは SetBuiltIn(BuiltIn::Lamps, false)
@@ -101,7 +99,7 @@ namespace
 	}
 }
 
-// 丘（12/7）：ピアノを置く所を少し高く。GroundHeight に足す
+// 丘：ピアノを置く所を少し高く。GroundHeight に足す
 static float HillBump(float x, float z)
 {
 	float dx = x - Kosenjou::kHillX, dz = z - Kosenjou::kHillZ;
@@ -135,7 +133,7 @@ void Kosenjou::Init()
 	m_Shadow.Init(kShadowMapSize);
 	m_Sky.Init();
 	m_LitShader.Create("shader/kosenjouVS.hlsl", "shader/kosenjouPS.hlsl");
-	m_FlowerShader.Create("shader/kosenjouFlowerVS.hlsl", "shader/kosenjouPS.hlsl");
+	m_FlowerShader.Create("shader/kosenjouFlowerVS.hlsl", "shader/kosenjouFlowerPS.hlsl");	// 花と草の専用
 	m_ShadowShader.Create("shader/kosenjouShadowVS.hlsl", "shader/kosenjouShadowPS.hlsl");
 	m_FireShader.Create("shader/kosenjouFireVS.hlsl", "shader/kosenjouFirePS.hlsl");
 	m_FlowerShadowShader.Create("shader/kosenjouFlowerShadowVS.hlsl", "shader/kosenjouShadowPS.hlsl");
@@ -320,46 +318,46 @@ void Kosenjou::BuildTraveler()
 
 void Kosenjou::BuildWeapons()
 {
-	// 古戦場の武器：刺さった剣・槍・ぼろぼろの旗。旅人のまわりに散らばる
-	ProcMesh mesh;
-	Rng rng(2024);
-	Vector3 c = TravelerPos();
-	const Color steel(0.58f, 0.60f, 0.64f, 0.0f);
-	const Color rust(0.45f, 0.32f, 0.24f, 0.0f);
-	const Color wood(0.30f, 0.22f, 0.15f, 0.0f);
+	//// 古戦場の武器：刺さった剣・槍・ぼろぼろの旗。旅人のまわりに散らばる
+	//ProcMesh mesh;
+	//Rng rng(2024);
+	//Vector3 c = TravelerPos();
+	//const Color steel(0.58f, 0.60f, 0.64f, 0.0f);
+	//const Color rust(0.45f, 0.32f, 0.24f, 0.0f);
+	//const Color wood(0.30f, 0.22f, 0.15f, 0.0f);
 
-	// 剣
-	for (int i = 0; i < 22; i++)
-	{
-		float a = rng.Range(0.0f, kPi * 2.0f), r = rng.Range(70.0f, 420.0f);
-		float x = c.x + std::cos(a) * r, z = c.z + std::sin(a) * r * 0.8f;
-		float len = rng.Range(40.0f, 70.0f);
-		Matrix rot = Matrix::CreateRotationZ(rng.Range(-0.45f, 0.45f)) * Matrix::CreateRotationX(rng.Range(-0.35f, 0.35f)) * Matrix::CreateRotationY(rng.Range(0.0f, kPi));
-		Matrix at = OnGround(x, z);
-		Color col = (rng.Next() < 0.4f) ? rust : steel;
-		mesh.AddBox(Matrix::CreateScale(3.0f, len, 1.0f) * Matrix::CreateTranslation(0, len * 0.5f - 8.0f, 0) * rot * at, col);	// 刃（少し埋まっている）
-		mesh.AddBox(Matrix::CreateScale(15.0f, 2.5f, 2.5f) * Matrix::CreateTranslation(0, len - 8.0f, 0) * rot * at, wood);
-		mesh.AddBox(Matrix::CreateScale(2.5f, 11.0f, 2.5f) * Matrix::CreateTranslation(0, len - 2.0f, 0) * rot * at, wood);
-	}
-	// 槍（長くて、大きく傾いている）
-	for (int i = 0; i < 9; i++)
-	{
-		float a = rng.Range(0.0f, kPi * 2.0f), r = rng.Range(120.0f, 500.0f);
-		float x = c.x + std::cos(a) * r, z = c.z + std::sin(a) * r * 0.8f;
-		float len = rng.Range(150.0f, 210.0f);
-		Matrix rot = Matrix::CreateRotationZ(rng.Range(-0.7f, 0.7f)) * Matrix::CreateRotationX(rng.Range(-0.4f, 0.4f));
-		Matrix at = OnGround(x, z);
-		mesh.AddCylinder(Matrix::CreateScale(3.5f, len, 3.5f) * Matrix::CreateTranslation(0, -10.0f, 0) * rot * at, wood, 6, 1.0f);
-		mesh.AddCone(Matrix::CreateScale(7.0f, 18.0f, 3.0f) * Matrix::CreateTranslation(0, len - 10.0f, 0) * rot * at, steel, 4);
-		// ぼろぼろの旗（3 本に 1 本）
-		if (i % 3 == 0)
-		{
-			Color flag = (i % 2 == 0) ? Color(0.55f, 0.12f, 0.10f, 0.0f) : Color(0.15f, 0.20f, 0.45f, 0.0f);
-			mesh.AddPlane(Matrix::CreateScale(42.0f, 30.0f, 1.0f) * Matrix::CreateTranslation(22.0f, len - 40.0f, 0) * rot * at, flag);
-		}
-	}
-	mesh.Build(m_Weapons.vb, m_Weapons.ib);
-	m_Weapons.count = (unsigned int)mesh.indices.size();
+	//// 剣
+	//for (int i = 0; i < 22; i++)
+	//{
+	//	float a = rng.Range(0.0f, kPi * 2.0f), r = rng.Range(70.0f, 420.0f);
+	//	float x = c.x + std::cos(a) * r, z = c.z + std::sin(a) * r * 0.8f;
+	//	float len = rng.Range(40.0f, 70.0f);
+	//	Matrix rot = Matrix::CreateRotationZ(rng.Range(-0.45f, 0.45f)) * Matrix::CreateRotationX(rng.Range(-0.35f, 0.35f)) * Matrix::CreateRotationY(rng.Range(0.0f, kPi));
+	//	Matrix at = OnGround(x, z);
+	//	Color col = (rng.Next() < 0.4f) ? rust : steel;
+	//	mesh.AddBox(Matrix::CreateScale(3.0f, len, 1.0f) * Matrix::CreateTranslation(0, len * 0.5f - 8.0f, 0) * rot * at, col);	// 刃（少し埋まっている）
+	//	mesh.AddBox(Matrix::CreateScale(15.0f, 2.5f, 2.5f) * Matrix::CreateTranslation(0, len - 8.0f, 0) * rot * at, wood);
+	//	mesh.AddBox(Matrix::CreateScale(2.5f, 11.0f, 2.5f) * Matrix::CreateTranslation(0, len - 2.0f, 0) * rot * at, wood);
+	//}
+	//// 槍（長くて、大きく傾いている）
+	//for (int i = 0; i < 9; i++)
+	//{
+	//	float a = rng.Range(0.0f, kPi * 2.0f), r = rng.Range(120.0f, 500.0f);
+	//	float x = c.x + std::cos(a) * r, z = c.z + std::sin(a) * r * 0.8f;
+	//	float len = rng.Range(150.0f, 210.0f);
+	//	Matrix rot = Matrix::CreateRotationZ(rng.Range(-0.7f, 0.7f)) * Matrix::CreateRotationX(rng.Range(-0.4f, 0.4f));
+	//	Matrix at = OnGround(x, z);
+	//	mesh.AddCylinder(Matrix::CreateScale(3.5f, len, 3.5f) * Matrix::CreateTranslation(0, -10.0f, 0) * rot * at, wood, 6, 1.0f);
+	//	mesh.AddCone(Matrix::CreateScale(7.0f, 18.0f, 3.0f) * Matrix::CreateTranslation(0, len - 10.0f, 0) * rot * at, steel, 4);
+	//	// ぼろぼろの旗（3 本に 1 本）
+	//	if (i % 3 == 0)
+	//	{
+	//		Color flag = (i % 2 == 0) ? Color(0.55f, 0.12f, 0.10f, 0.0f) : Color(0.15f, 0.20f, 0.45f, 0.0f);
+	//		mesh.AddPlane(Matrix::CreateScale(42.0f, 30.0f, 1.0f) * Matrix::CreateTranslation(22.0f, len - 40.0f, 0) * rot * at, flag);
+	//	}
+	//}
+	//mesh.Build(m_Weapons.vb, m_Weapons.ib);
+	//m_Weapons.count = (unsigned int)mesh.indices.size();
 }
 
 void Kosenjou::BuildRuins()
@@ -492,7 +490,7 @@ void Kosenjou::BuildGrass()
 	for (int i = 0; i < kGrassCount; i++)
 	{
 		float x = rng.Range(-1100.0f, 1100.0f), z = rng.Range(-380.0f, 900.0f);
-		if (NearHill(x, z)) continue;	// ピアノの足元には生やさない（12/7）
+		if (NearHill(x, z)) continue;	// ピアノの足元には生やさない
 		Vector3 base(x, GroundHeight(x, z), z);
 		float seed = rng.Range(0.0f, 0.5f);	// 草は早く生える
 		Color g(rng.Range(0.25f, 0.38f), rng.Range(0.42f, 0.55f), rng.Range(0.16f, 0.24f), 0.0f);
@@ -503,56 +501,278 @@ void Kosenjou::BuildGrass()
 	m_Grass.count = (unsigned int)mesh.indices.size();
 }
 
+namespace
+{
+	enum FlowerKind { kKindStem = 1, kKindCosmos = 2, kKindPoppy = 3, kKindDaisy = 4, kKindLavender = 5, kKindCenter = 6 };
+
+	Vector2 FlowerUV(int kind, float t, float stemH) { return Vector2((float)kind + std::clamp(t, 0.0f, 1.0f) * 0.98f, stemH); }
+	Color WithA(const Vector3& c, float a) { return Color(c.x, c.y, c.z, a); }
+
+	// 曲がった面を 1 枚（花びら・葉）：pos(u, v) で場所を決める。u：横 −1〜1、v：根元 0 → 先 1
+	template <class PosFn, class ColFn>
+	void AddSheet(ProcMesh& mesh, const Vector3& base, float stemH, int kind, int nu, int nv, PosFn pos, ColFn col)
+	{
+		const unsigned int first = (unsigned int)mesh.vertices.size();
+		for (int j = 0; j < nv; j++)
+		{
+			const float v = (float)j / (nv - 1);
+			for (int i = 0; i < nu; i++)
+			{
+				const float u = -1.0f + 2.0f * i / (nu - 1);
+				mesh.AddVertex(pos(u, v), base, WithA(col(v), u * 0.5f + 0.5f), FlowerUV(kind, v, stemH));
+			}
+		}
+		for (int j = 0; j + 1 < nv; j++)
+			for (int i = 0; i + 1 < nu; i++)
+			{
+				const unsigned int a = first + j * nu + i;
+				mesh.AddQuadIdx(a, a + 1, a + nu + 1, a + nu);
+			}
+	}
+
+	// 2 次ベジェ
+	Vector3 Bez(const Vector3& a, const Vector3& b, const Vector3& c, float t)
+	{
+		const float s = 1.0f - t;
+		return a * (s * s) + b * (2.0f * s * t) + c * (t * t);
+	}
+
+	// 花びらの形の数字
+	struct PetalShape
+	{
+		float length, width;	// 長さ・幅
+		float lift;				// 根元の立ち上がり（ラジアン。0 で水平、大きいほど上を向く＝お椀）
+		float droop;			// 先へいくほど下へ曲がる量（ラジアン）
+		float cup;				// ふちの反り（幅に対する割合。＋でふちが上がる）
+		float wave;				// ふちの波（ヒナゲシのしわ）
+		float inner;			// 花の真ん中から、花びらの根元までの距離
+	};
+
+	// 花びら 1 枚。n：花の上向き、o：花びらの外向き（n と直角）
+	void AddPetal(ProcMesh& mesh, const Vector3& base, float stemH, int kind, const Vector3& head, const Vector3& n, const Vector3& o,
+		const PetalShape& s, const Vector3& baseCol, const Vector3& tipCol, float seed, int nu, int nv)
+	{
+		const Vector3 side = n.Cross(o);	// 花びらの横
+		const Vector3 d0 = o * std::cos(s.lift) + n * std::sin(s.lift);
+		const Vector3 d1 = o * std::cos(s.lift - s.droop) + n * std::sin(s.lift - s.droop);
+		const Vector3 p0 = head + o * s.inner;
+		const Vector3 p1 = p0 + d0 * (s.length * 0.5f);
+		const Vector3 p2 = p1 + d1 * (s.length * 0.5f);
+		auto pos = [&](float u, float v)
+			{
+				const Vector3 c = Bez(p0, p1, p2, v);
+				const float env = s.width * (0.28f + 0.72f * Smooth(0.0f, 0.45f, v));	// 根元は細い
+				const float up = s.cup * s.width * u * u * Smooth(0.0f, 0.35f, v)
+					+ s.wave * s.width * std::sin(u * 3.0f + v * 7.0f + seed * 20.0f) * v;
+				return c + side * (u * env) + n * up;
+			};
+		auto col = [&](float v) { return Lerp3(baseCol, tipCol, v); };
+		AddSheet(mesh, base, stemH, kind, nu, nv, pos, col);
+	}
+
+	// 花の真ん中：低いドーム（輪 2 つ＋てっぺん）。color.a に角度を入れる（PS が粒の模様を描く）
+	void AddCenter(ProcMesh& mesh, const Vector3& base, float stemH, const Vector3& head, const Vector3& n, const Vector3& t1, const Vector3& t2,
+		float radius, float height, const Vector3& col, const Vector3& rimCol)
+	{
+		const int seg = 10;
+		const unsigned int first = (unsigned int)mesh.vertices.size();
+		const float rings[2][2] = { { 1.0f, 0.0f }, { 0.6f, 0.75f } };	// 半径の割合・高さの割合
+		for (int r = 0; r < 2; r++)
+			for (int k = 0; k <= seg; k++)
+			{
+				const float a = kPi * 2.0f * k / seg;
+				const Vector3 p = head + (t1 * std::cos(a) + t2 * std::sin(a)) * (radius * rings[r][0]) + n * (height * rings[r][1]);
+				mesh.AddVertex(p, base, WithA(Lerp3(col, rimCol, rings[r][0] * 0.8f), (float)k / seg), FlowerUV(kKindCenter, rings[r][0], stemH));
+			}
+		const unsigned int top = mesh.AddVertex(head + n * height, base, WithA(col, 0.0f), FlowerUV(kKindCenter, 0.0f, stemH));
+		for (int k = 0; k < seg; k++)
+		{
+			const unsigned int a = first + k, b = first + k + 1, c = first + (seg + 1) + k + 1, d = first + (seg + 1) + k;
+			mesh.AddQuadIdx(a, b, c, d);
+			mesh.AddTri(d, c, top);
+		}
+	}
+
+	// 茎：細い 3 角の筒。根元 → 少し曲がって → 花の真ん中
+	void AddStem(ProcMesh& mesh, const Vector3& base, float stemH, const Vector3& bend, float r0, float r1, const Vector3& col)
+	{
+		const Vector3 head = base + Vector3(0.0f, stemH, 0.0f);
+		const Vector3 mid = base + Vector3(0.0f, stemH * 0.5f, 0.0f) + bend;
+		const int rings = 4, sides = 3;
+		const unsigned int first = (unsigned int)mesh.vertices.size();
+		for (int j = 0; j < rings; j++)
+		{
+			const float t = (float)j / (rings - 1);
+			const Vector3 c = Bez(base, mid, head, t);
+			const float r = r0 + (r1 - r0) * t;
+			for (int k = 0; k < sides; k++)
+			{
+				const float a = kPi * 2.0f * k / sides;
+				mesh.AddVertex(c + Vector3(std::cos(a) * r, 0.0f, std::sin(a) * r), base, WithA(col * (0.85f + 0.3f * t), 2.0f), FlowerUV(kKindStem, 0.0f, stemH));
+			}
+		}
+		for (int j = 0; j + 1 < rings; j++)
+			for (int k = 0; k < sides; k++)
+			{
+				const unsigned int a = first + j * sides + k, b = first + j * sides + (k + 1) % sides;
+				mesh.AddQuadIdx(a, b, b + sides, a + sides);
+			}
+	}
+
+	// 葉：茎の途中から外へ。真ん中の筋で少し折れて、先が垂れる
+	void AddLeaf(ProcMesh& mesh, const Vector3& base, float stemH, const Vector3& at, float yaw, float length, float width, float rise, const Vector3& col)
+	{
+		const Vector3 o(std::cos(yaw), 0.0f, std::sin(yaw));
+		const Vector3 up(0.0f, 1.0f, 0.0f);
+		const Vector3 side = up.Cross(o);
+		const Vector3 d0 = o * std::cos(rise) + up * std::sin(rise);
+		const Vector3 d1 = o * std::cos(rise - 1.1f) + up * std::sin(rise - 1.1f);
+		const Vector3 p1 = at + d0 * (length * 0.5f), p2 = p1 + d1 * (length * 0.5f);
+		auto pos = [&](float u, float v) { return Bez(at, p1, p2, v) + side * (u * width) + up * (std::fabs(u) * width * 0.35f); };
+		auto c = [&](float v) { return col * (0.85f + 0.25f * v); };
+		AddSheet(mesh, base, stemH, kKindStem, 3, 4, pos, c);
+	}
+
+	// 花の向き：上向きから傾ける。多くの花は手前（−z：カメラのいる方）へ顔を向ける（横からだと花びらが線に見えるので）
+	constexpr float kFaceSpread = 1.3f;	// 顔の向きのばらつき（ラジアン。0 で全部まっすぐ手前、3.14 でばらばら）
+	void HeadFrame(Rng& rng, float minTilt, float maxTilt, Vector3& n, Vector3& t1, Vector3& t2)
+	{
+		const float tilt = rng.Range(minTilt, maxTilt);
+		const float az = -kPi * 0.5f + rng.Range(-kFaceSpread, kFaceSpread);	// −z の向き ＝ 角度 −90°
+		n = Vector3(std::sin(tilt) * std::cos(az), std::cos(tilt), std::sin(tilt) * std::sin(az));
+		n.Normalize();
+		t1 = n.Cross(Vector3(0.0f, 0.0f, 1.0f));
+		if (t1.LengthSquared() < 1e-4f) t1 = n.Cross(Vector3(1.0f, 0.0f, 0.0f));
+		t1.Normalize();
+		t2 = n.Cross(t1); t2.Normalize();
+	}
+
+	Vector3 Jitter(Rng& rng, const Vector3& c, float amount)
+	{
+		const float k = 1.0f + rng.Range(-amount, amount);
+		return Vector3(std::clamp(c.x * k + rng.Range(-0.03f, 0.03f), 0.0f, 1.0f), std::clamp(c.y * k + rng.Range(-0.03f, 0.03f), 0.0f, 1.0f), std::clamp(c.z * k + rng.Range(-0.03f, 0.03f), 0.0f, 1.0f));
+	}
+}
+
 void Kosenjou::BuildFlowers()
 {
-	// 花：茎 1 枚＋花びら 5 枚＋真ん中。色と大きさは下の数字で変えられる
 	ProcMesh mesh;
+	mesh.vertices.reserve((size_t)kFlowerCount * 170);
+	mesh.indices.reserve((size_t)kFlowerCount * 600);
 	Rng rng(31);
-	const Color petalColors[] =
-	{
-		Color(0.96f, 0.95f, 0.92f, 0.0f),	// 白
-		Color(1.00f, 0.72f, 0.80f, 0.0f),	// 桃
-		Color(1.00f, 0.86f, 0.35f, 0.0f),	// 黄
-		Color(0.78f, 0.66f, 1.00f, 0.0f),	// 薄紫
-		Color(0.92f, 0.25f, 0.25f, 0.0f),	// 赤
-	};
-	const int colorCount = (int)(sizeof(petalColors) / sizeof(petalColors[0]));
 
-	// 花
-	for (int i = 0; i < kFlowerCount; i++)
-	{
-		float x = rng.Range(-1000.0f, 1000.0f), z = rng.Range(-380.0f, 800.0f);
-		if (NearHill(x, z)) continue;	// ピアノの足元には生やさない（12/7）
-		Vector3 base(x, GroundHeight(x, z), z);
-		float h = rng.Range(12.0f, 24.0f);
-		float seed = rng.Range(0.25f, 1.0f);
-		Color stem(0.25f, 0.45f, 0.18f, 0.0f);
-		AddBlade(mesh, base, h, 0.9f, rng.Range(0.0f, kPi), 0.0f, stem, seed);
+	// ---- 色（いじる所） ----
+	const Vector3 cosmosCols[] = { { 1.00f, 0.55f, 0.74f }, { 1.00f, 0.80f, 0.89f }, { 0.97f, 0.95f, 0.97f }, { 0.86f, 0.24f, 0.55f } };
+	const Vector3 poppyCols[] = { { 0.93f, 0.13f, 0.08f }, { 1.00f, 0.42f, 0.08f }, { 0.98f, 0.30f, 0.22f } };
+	const Vector3 lavenderCols[] = { { 0.55f, 0.45f, 0.90f }, { 0.66f, 0.52f, 0.95f }, { 0.45f, 0.40f, 0.82f } };
+	const Vector3 stemCol(0.22f, 0.42f, 0.15f), leafCol(0.24f, 0.46f, 0.17f);
 
-		// 花びら：花の真ん中から外へ 5 枚、少し上を向けて開く
-		Color pc = petalColors[(int)(rng.Next() * colorCount) % colorCount];
-		pc.w = seed;
-		Vector3 head = base + Vector3(0, h, 0);
-		float size = rng.Range(3.5f, 6.0f);
-		float rot0 = rng.Range(0.0f, kPi * 2.0f);
-		for (int k = 0; k < 5; k++)
+	// 群れ：同じ種類・同じ色がまとまって咲く
+	const int kPerClump = 12;
+	const int clumps = kFlowerCount / kPerClump;
+	for (int c = 0; c < clumps; c++)
+	{
+		const float cx = rng.Range(-1000.0f, 1000.0f), cz = rng.Range(-380.0f, 800.0f);
+		const float pick = rng.Next();
+		const int kind = pick < 0.32f ? kKindDaisy : pick < 0.62f ? kKindCosmos : pick < 0.82f ? kKindPoppy : kKindLavender;
+		Vector3 clumpCol;
+		if (kind == kKindCosmos) clumpCol = cosmosCols[(int)(rng.Next() * 3.999f)];
+		else if (kind == kKindPoppy) clumpCol = poppyCols[(int)(rng.Next() * 2.999f)];
+		else if (kind == kKindLavender) clumpCol = lavenderCols[(int)(rng.Next() * 2.999f)];
+		else clumpCol = Vector3(0.98f, 0.98f, 0.95f);
+		const float spread = rng.Range(25.0f, 60.0f);
+
+		for (int f = 0; f < kPerClump; f++)
 		{
-			float a = rot0 + kPi * 2.0f * k / 5.0f;
-			Vector3 out(std::cos(a), 0.45f, std::sin(a));
-			Vector3 side(-std::sin(a), 0, std::cos(a));
-			unsigned int i0 = mesh.AddVertex(head, base, pc, Vector2(1, h));
-			unsigned int i1 = mesh.AddVertex(head + out * size + side * size * 0.45f, base, pc, Vector2(1, h));
-			unsigned int i2 = mesh.AddVertex(head + out * size * 1.3f, base, pc, Vector2(1, h));
-			unsigned int i3 = mesh.AddVertex(head + out * size - side * size * 0.45f, base, pc, Vector2(1, h));
-			mesh.AddQuadIdx(i0, i1, i2, i3);
+			// 群れの真ん中ほど多い（2 つの乱数で山形）
+			const float x = cx + (rng.Next() + rng.Next() - 1.0f) * spread, z = cz + (rng.Next() + rng.Next() - 1.0f) * spread;
+			if (NearHill(x, z)) continue;	// ピアノの足元には生やさない（12/7）
+			const Vector3 base(x, GroundHeight(x, z), z);
+			const Vector3 col = Jitter(rng, clumpCol, 0.08f);
+			Vector3 n, t1, t2;
+
+			if (kind == kKindLavender)
+			{
+				// ラベンダー：まっすぐな茎の上に、小さな花がたくさん（穂）
+				const float h = rng.Range(20.0f, 30.0f);
+				AddStem(mesh, base, h, Vector3(rng.Range(-1.0f, 1.0f), 0.0f, rng.Range(-1.0f, 1.0f)), 0.30f, 0.20f, stemCol);
+				for (int l = 0; l < 3; l++)
+					AddLeaf(mesh, base, h, base + Vector3(0.0f, h * rng.Range(0.05f, 0.3f), 0.0f), rng.Range(0.0f, kPi * 2.0f), h * rng.Range(0.25f, 0.4f), 0.45f, 1.2f, leafCol);
+				const int florets = 24;
+				for (int k = 0; k < florets; k++)
+				{
+					const float t = (float)k / (florets - 1);
+					const Vector3 at = base + Vector3(0.0f, h * (0.68f + 0.34f * t), 0.0f);
+					const float a = k * 2.4f + rng.Range(0.0f, 0.6f);	// 2.4 ラジアンずつ回して、らせんに並べる
+					const Vector3 o(std::cos(a), 0.25f, std::sin(a));
+					PetalShape s{ rng.Range(1.3f, 1.9f) * (1.1f - 0.5f * t), 0.65f, 0.7f, 0.2f, 0.0f, 0.0f, 0.3f };
+					Vector3 oo = o; oo.Normalize();
+					Vector3 nn = Vector3(0.0f, 1.0f, 0.0f) - oo * oo.y; nn.Normalize();
+					AddPetal(mesh, base, h, kKindLavender, at, nn, oo, s, col * 0.8f, col * 1.05f, rng.Next(), 2, 2);
+				}
+				continue;
+			}
+
+			const float h = kind == kKindPoppy ? rng.Range(16.0f, 26.0f) : kind == kKindCosmos ? rng.Range(18.0f, 28.0f) : rng.Range(12.0f, 20.0f);
+			const Vector3 bend(rng.Range(-2.5f, 2.5f), 0.0f, rng.Range(-2.5f, 2.5f));
+			AddStem(mesh, base, h, bend, 0.34f, 0.24f, stemCol);
+			const int leaves = 1 + (int)(rng.Next() * 2.0f);
+			for (int l = 0; l < leaves; l++)
+			{
+				const float lt = rng.Range(0.08f, 0.35f);
+				const Vector3 at = Bez(base, base + Vector3(0.0f, h * 0.5f, 0.0f) + bend, base + Vector3(0.0f, h, 0.0f), lt);
+				const float w = kind == kKindCosmos ? 0.45f : kind == kKindPoppy ? 1.4f : 0.9f;	// コスモスは細い葉
+				AddLeaf(mesh, base, h, at, rng.Range(0.0f, kPi * 2.0f), h * rng.Range(0.3f, 0.45f), w, rng.Range(0.6f, 1.1f), Jitter(rng, leafCol, 0.1f));
+			}
+
+			const Vector3 head = base + Vector3(0.0f, h, 0.0f);
+			const float rot0 = rng.Range(0.0f, kPi * 2.0f);
+			if (kind == kKindCosmos)
+			{
+				// コスモス：8 枚の広い花びら、ほぼ平らに開く。先にぎざぎざ（PS）
+				HeadFrame(rng, 0.35f, 0.9f, n, t1, t2);
+				const float size = rng.Range(3.8f, 5.2f);
+				for (int k = 0; k < 8; k++)
+				{
+					const float a = rot0 + kPi * 2.0f * k / 8.0f + rng.Range(-0.08f, 0.08f);
+					const Vector3 o = t1 * std::cos(a) + t2 * std::sin(a);
+					PetalShape s{ size * rng.Range(0.9f, 1.05f), size * 0.30f, rng.Range(0.15f, 0.35f), rng.Range(0.25f, 0.5f), 0.25f, 0.02f, 0.9f };
+					AddPetal(mesh, base, h, kKindCosmos, head, n, o, s, col * 0.92f, col, rng.Next(), 3, 4);
+				}
+				AddCenter(mesh, base, h, head, n, t1, t2, 1.1f, 0.9f, Vector3(1.0f, 0.78f, 0.15f), Vector3(0.85f, 0.55f, 0.08f));
+			}
+			else if (kind == kKindPoppy)
+			{
+				// ヒナゲシ：4 枚の大きな丸い花びらが、お椀の形に。しわが寄っている
+				HeadFrame(rng, 0.3f, 0.8f, n, t1, t2);
+				const float size = rng.Range(3.5f, 5.0f);
+				for (int k = 0; k < 4; k++)
+				{
+					const float a = rot0 + kPi * 0.5f * k + (k % 2) * 0.12f;
+					const Vector3 o = t1 * std::cos(a) + t2 * std::sin(a);
+					const float innerRow = (k % 2) ? 0.12f : 0.0f;	// 内側の 2 枚は少し立てる
+					PetalShape s{ size, size * 0.75f, rng.Range(0.45f, 0.7f) + innerRow, rng.Range(0.25f, 0.5f), 0.4f, 0.06f, 0.4f };
+					AddPetal(mesh, base, h, kKindPoppy, head + n * (0.1f * k), n, o, s, col * 0.8f, col, rng.Next(), 3, 4);
+				}
+				AddCenter(mesh, base, h, head, n, t1, t2, 1.0f, 1.3f, Vector3(0.30f, 0.38f, 0.18f), Vector3(0.08f, 0.06f, 0.06f));	// 緑のさく・黒いしべ
+			}
+			else
+			{
+				// マーガレット：白い細い花びらがたくさん、少し垂れる。大きな黄色い真ん中
+				HeadFrame(rng, 0.35f, 0.9f, n, t1, t2);
+				const float size = rng.Range(2.8f, 4.0f);
+				const int count = 16 + (int)(rng.Next() * 5.0f);
+				const Vector3 tip = rng.Next() < 0.2f ? Vector3(1.0f, 0.85f, 0.90f) : col;	// たまに先がうすい桃色
+				for (int k = 0; k < count; k++)
+				{
+					const float a = rot0 + kPi * 2.0f * k / count + rng.Range(-0.05f, 0.05f);
+					const Vector3 o = t1 * std::cos(a) + t2 * std::sin(a);
+					PetalShape s{ size * rng.Range(0.85f, 1.05f), size * 0.14f, rng.Range(0.05f, 0.2f), rng.Range(0.2f, 0.45f), 0.4f, 0.0f, 1.0f };
+					AddPetal(mesh, base, h, kKindDaisy, head, n, o, s, col * 0.95f, tip, rng.Next(), 2, 3);
+				}
+				AddCenter(mesh, base, h, head, n, t1, t2, 1.3f, 0.8f, Vector3(1.0f, 0.80f, 0.18f), Vector3(0.95f, 0.62f, 0.10f));
+			}
 		}
-		// 真ん中（黄色い小さな玉の代わりに、小さな四角）
-		Color cc(1.0f, 0.85f, 0.3f, seed);
-		unsigned int j0 = mesh.AddVertex(head + Vector3(-1.2f, 0.6f, -1.2f), base, cc, Vector2(1, h));
-		unsigned int j1 = mesh.AddVertex(head + Vector3(1.2f, 0.6f, -1.2f), base, cc, Vector2(1, h));
-		unsigned int j2 = mesh.AddVertex(head + Vector3(1.2f, 0.6f, 1.2f), base, cc, Vector2(1, h));
-		unsigned int j3 = mesh.AddVertex(head + Vector3(-1.2f, 0.6f, 1.2f), base, cc, Vector2(1, h));
-		mesh.AddQuadIdx(j0, j1, j2, j3);
 	}
 
 	mesh.Build(m_Flowers.vb, m_Flowers.ib);
@@ -560,7 +780,7 @@ void Kosenjou::BuildFlowers()
 }
 
 // ============================================================
-// 時間 → 光と空の色
+// 時間 -> 光と空の色
 // ============================================================
 void Kosenjou::UpdateSky(Camera* cam)
 {
@@ -574,7 +794,7 @@ void Kosenjou::UpdateSky(Camera* cam)
 	Vector3 toMoon(-0.35f, 0.80f, 0.50f);
 	toMoon.Normalize();
 
-	// 手でずらす（12/1）：向きを「東西の角度」と「高さの角度」に分けて、それぞれ足してから向きに戻す
+	// 手でずらす：向きを「東西の角度」と「高さの角度」に分けて、それぞれ足してから向きに戻す
 	auto offsetDir = [this](const Vector3& d)
 		{
 			float az = std::atan2(d.z, d.x) + m_SunYaw;
@@ -641,9 +861,6 @@ void Kosenjou::UpdateSky(Camera* cam)
 
 // ============================================================
 // 描く
-// ============================================================
-// ============================================================
-// 夜の明かり（12/1）：篝火と、モデルに付けたたいまつ
 // ============================================================
 void Kosenjou::BuildLamps()
 {
@@ -818,6 +1035,7 @@ void Kosenjou::Draw(Camera* cam)
 
 	UpdateSky(cam);
 	UpdatePointLights(side);	// 夜の明かり（篝火・たいまつ）
+	m_CB.pointInfo.y = m_EnvReady ? (float)(m_EnvMips - 1) : 0.0f;
 	dc->UpdateSubresource(m_CBuffer.Get(), 0, nullptr, &m_CB, 0, 0);
 	dc->VSSetConstantBuffers(7, 1, m_CBuffer.GetAddressOf());
 	dc->PSSetConstantBuffers(7, 1, m_CBuffer.GetAddressOf());
@@ -835,7 +1053,7 @@ void Kosenjou::Draw(Camera* cam)
 	if (Shown(BuiltIn::City)) DrawPart(m_City, side, 0.0f);
 	if (Shown(BuiltIn::Lamps)) DrawPart(m_Lamps, side, 0.0f);
 	DrawModels(side, true);
-	// 花と草（12/1）：画面と同じように育って、風でゆれた形で影を落とす
+	// 花と草：画面と同じように育って、風でゆれた形で影を落とす
 	if (kFlowerShadow)
 	{
 		m_FlowerShadowShader.SetGPU();
@@ -868,15 +1086,26 @@ void Kosenjou::Draw(Camera* cam)
 	// 篝火の台
 	if (Shown(BuiltIn::Lamps)) DrawPart(m_Lamps, side, 0.0f, false);
 
-	// ピアノなど（12/7）：影の絵と b7 がつながったまま、自分のシェーダーで描く
+	// ピアノなど：影の絵と b7 がつながったまま、自分のシェーダーで描く
+	if (m_EnvReady)
+	{
+		ID3D11ShaderResourceView* env = m_EnvSRV.Get();
+		dc->PSSetShaderResources(2, 1, &env);
+		dc->PSSetSamplers(2, 1, m_EnvSampler.GetAddressOf());
+	}
 	for (auto& hook : m_DrawHooks) hook();
+	if (m_EnvReady)
+	{
+		ID3D11ShaderResourceView* none = nullptr;
+		dc->PSSetShaderResources(2, 1, &none);	// 次に写す時に、描く先と見る先がぶつからないように外す
+	}
 
 	// ---- 4. 花と草：育って、風でゆれる ----
 	m_FlowerShader.SetGPU();
 	if (Shown(BuiltIn::Grass)) DrawPart(m_Grass, Matrix::Identity, 0.0f, false);
 	if (Shown(BuiltIn::Flowers)) DrawPart(m_Flowers, Matrix::Identity, 0.0f, false);
 
-	// ---- 5. 炎：ゆらめく火と火の粉（12/1）。加算で重ねる。奥行きは比べるだけで書かない（後ろの炎も透ける） ----
+	// ---- 5. 炎：ゆらめく火と火の粉。加算で重ねる。奥行きは比べるだけで書かない（後ろの炎も透ける） ----
 	if (!m_Flames.empty())
 	{
 		m_FireShader.SetGPU();
@@ -897,4 +1126,128 @@ void Kosenjou::Draw(Camera* cam)
 
 	m_Shadow.Unbind(1);
 	Renderer::SetCullMode(CULL_BACK);
+}
+
+
+void Kosenjou::CreateEnvResources()
+{
+	ID3D11Device* dev = Renderer::GetDevice();
+	D3D11_TEXTURE2D_DESC td = {};
+	td.Width = td.Height = kEnvSize;
+	td.MipLevels = 0;							// 1×1 まで全部
+	td.ArraySize = 6;
+	td.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;	// 太陽など、1 より明るい色も残す
+	td.SampleDesc.Count = 1;
+	td.Usage = D3D11_USAGE_DEFAULT;
+	td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+	td.MiscFlags = D3D11_RESOURCE_MISC_TEXTURECUBE | D3D11_RESOURCE_MISC_GENERATE_MIPS;
+	if (FAILED(dev->CreateTexture2D(&td, nullptr, m_EnvTex.GetAddressOf()))) return;
+	m_EnvTex->GetDesc(&td);
+	m_EnvMips = (int)td.MipLevels;
+
+	D3D11_SHADER_RESOURCE_VIEW_DESC sd = {};
+	sd.Format = td.Format;
+	sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURECUBE;
+	sd.TextureCube.MipLevels = (UINT)-1;
+	dev->CreateShaderResourceView(m_EnvTex.Get(), &sd, m_EnvSRV.GetAddressOf());
+	for (int f = 0; f < 6; f++)
+	{
+		D3D11_RENDER_TARGET_VIEW_DESC rd = {};
+		rd.Format = td.Format;
+		rd.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+		rd.Texture2DArray.MipSlice = 0;
+		rd.Texture2DArray.FirstArraySlice = (UINT)f;
+		rd.Texture2DArray.ArraySize = 1;
+		dev->CreateRenderTargetView(m_EnvTex.Get(), &rd, m_EnvRTV[f].GetAddressOf());
+	}
+	D3D11_TEXTURE2D_DESC dd = {};
+	dd.Width = dd.Height = kEnvSize;
+	dd.MipLevels = 1;
+	dd.ArraySize = 1;
+	dd.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+	dd.SampleDesc.Count = 1;
+	dd.Usage = D3D11_USAGE_DEFAULT;
+	dd.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+	dev->CreateTexture2D(&dd, nullptr, m_EnvDepth.GetAddressOf());
+	dev->CreateDepthStencilView(m_EnvDepth.Get(), nullptr, m_EnvDSV.GetAddressOf());
+
+	D3D11_SAMPLER_DESC smp = {};
+	smp.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+	smp.AddressU = smp.AddressV = smp.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+	smp.MaxLOD = D3D11_FLOAT32_MAX;
+	dev->CreateSamplerState(&smp, m_EnvSampler.GetAddressOf());
+}
+
+void Kosenjou::DrawWorld(const Matrix& side)
+{
+	Renderer::SetDepthEnable(true);
+	Renderer::SetCullMode(CULL_NONE);
+	m_LitShader.SetGPU();
+	DrawPart(m_Ground, Matrix::Identity, 0.0f);
+	if (Shown(BuiltIn::Weapons)) DrawPart(m_Weapons, side, 0.0f);
+	if (Shown(BuiltIn::Ruins)) DrawPart(m_Ruins, side, 0.0f);
+	if (Shown(BuiltIn::City)) DrawPart(m_City, side, 0.0f);
+	if (Shown(BuiltIn::Traveler)) DrawPart(m_Traveler, side, 1.0f);
+	DrawModels(side, false);
+	if (Shown(BuiltIn::Lamps)) DrawPart(m_Lamps, side, 0.0f, false);
+	m_FlowerShader.SetGPU();
+	if (Shown(BuiltIn::Grass)) DrawPart(m_Grass, Matrix::Identity, 0.0f, false);
+	if (Shown(BuiltIn::Flowers)) DrawPart(m_Flowers, Matrix::Identity, 0.0f, false);
+}
+
+void Kosenjou::CaptureEnv(Camera* cam, const Matrix& side)
+{
+	(void)cam;
+	if (!m_EnvTex) CreateEnvResources();
+	if (!m_EnvTex || !m_EnvDSV) { m_EnvWanted = false; return; }	// 作れなかった時は、今まで通り空の式を使う
+	ID3D11DeviceContext* dc = Renderer::GetDeviceContext();
+
+	// 今の描く先・ビューポートを覚えておく（PostFlash の絵に描いている途中なので、あとで戻す）
+	Microsoft::WRL::ComPtr<ID3D11RenderTargetView> savedRTV;
+	Microsoft::WRL::ComPtr<ID3D11DepthStencilView> savedDSV;
+	dc->OMGetRenderTargets(1, savedRTV.GetAddressOf(), savedDSV.GetAddressOf());
+	UINT vpCount = 1;
+	D3D11_VIEWPORT savedVP = {};
+	dc->RSGetViewports(&vpCount, &savedVP);
+
+	D3D11_VIEWPORT vp = { 0.0f, 0.0f, (float)kEnvSize, (float)kEnvSize, 0.0f, 1.0f };
+	dc->RSSetViewports(1, &vp);
+	Matrix proj = DirectX::XMMatrixPerspectiveFovLH(DirectX::XM_PIDIV2, 1.0f, 1.0f, 3000.0f);	// 90°・正方形
+	Renderer::SetProjectionMatrix(&proj);
+
+	// カメラの場所を、写す場所にする（かすみ・逆光の計算に使う）
+	const Vector4 savedCamPos = m_CB.cameraPos;
+	m_CB.cameraPos = Vector4(m_EnvPos.x, m_EnvPos.y, m_EnvPos.z, 1.0f);
+	dc->UpdateSubresource(m_CBuffer.Get(), 0, nullptr, &m_CB, 0, 0);
+	Camera probe;	// 空の球の真ん中を、写す場所に合わせるためだけに使う
+	probe.SetFixedPose(m_EnvPos, m_EnvPos + Vector3(0.0f, 0.0f, 1.0f));
+
+	// D3D のキューブマップの面の順番：+X −X +Y −Y +Z −Z（左手系）
+	const Vector3 dirs[6] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+	const Vector3 ups[6] = { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { 0, 1, 0 }, { 0, 1, 0 } };
+	m_Shadow.Bind(1);
+	for (int f = 0; f < 6; f++)
+	{
+		const float clear[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		dc->ClearRenderTargetView(m_EnvRTV[f].Get(), clear);
+		dc->ClearDepthStencilView(m_EnvDSV.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+		ID3D11RenderTargetView* rtv = m_EnvRTV[f].Get();
+		dc->OMSetRenderTargets(1, &rtv, m_EnvDSV.Get());
+		Matrix view = DirectX::XMMatrixLookToLH(m_EnvPos, dirs[f], ups[f]);
+		Renderer::SetViewMatrix(&view);
+		m_Sky.Draw(&probe);
+		DrawWorld(side);
+	}
+	m_Shadow.Unbind(1);
+
+	// 戻す
+	ID3D11RenderTargetView* back = savedRTV.Get();
+	dc->OMSetRenderTargets(1, &back, savedDSV.Get());
+	if (vpCount > 0) dc->RSSetViewports(1, &savedVP);
+	m_CB.cameraPos = savedCamPos;
+	dc->GenerateMips(m_EnvSRV.Get());	// ぼけた絵（ざらざらな面の映りこみ用）
+	m_EnvReady = true;
+	m_CB.pointInfo.y = (float)(m_EnvMips - 1);
+	dc->UpdateSubresource(m_CBuffer.Get(), 0, nullptr, &m_CB, 0, 0);
+	OutputDebugStringA("[Kosenjou] 空の映りこみを写しました\n");
 }

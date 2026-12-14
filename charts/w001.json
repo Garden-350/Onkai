@@ -238,5 +238,9 @@
 {"lane":3,"keyframe":[{"time":0,"x":-80,"y":0,"z":-210}]},
 {"lane":4,"keyframe":[{"time":0,"x":-170,"y":0,"z":-210}]},
 {"lane":5,"keyframe":[{"time":0,"x":-260,"y":0,"z":-210}]}
+],
+"keys":[
+{"time":0.0,"tonic":7,"mode":"minor","name":"G minor"},
+{"time":12.035,"tonic":9,"mode":"major","name":"A major"}
 ]
 }

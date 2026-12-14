@@ -81,9 +81,9 @@ void Stage1Scene::Init()
 	m_MySceneObjects.emplace_back(outeredge);
 	m_OuterEdge = outeredge;
 
-	auto* enemy = Game::GetInstance()->AddObject<Enemy>();
-	m_MySceneObjects.emplace_back(enemy);
-	spotlights->SetFarTarget(enemy->GetPosition());	//列の奥の端を敵の位置に設定
+	//auto* enemy = Game::GetInstance()->AddObject<Enemy>();
+	//m_MySceneObjects.emplace_back(enemy);
+	//spotlights->SetFarTarget(enemy->GetPosition());	//列の奥の端を敵の位置に設定
 	auto* player = Game::GetInstance()->AddObject<Player>();
 	m_MySceneObjects.emplace_back(player);
 	auto* chart = Game::GetInstance()->AddObject<ChartObject>();
@@ -92,14 +92,14 @@ void Stage1Scene::Init()
 	m_Chart = chart;
 	//叩いたノーツの破片と、拍で飛ぶレーザー（「叩いた」「拍の頭」のイベントを聞いて出す）
 	auto* burst = Game::GetInstance()->AddObject<HitBurstFx>();
-	burst->SetTarget(enemy->GetPosition() + Vector3(0.0f, 50.0f, 0.0f));	//敵の真ん中の少し上へ
+	//burst->SetTarget(enemy->GetPosition() + Vector3(0.0f, 50.0f, 0.0f));	//敵の真ん中の少し上へ
 	m_MySceneObjects.emplace_back(burst);
 
 	auto* squares = Game::GetInstance()->AddObject<JudgeSquareFx>();
 	m_MySceneObjects.emplace_back(squares);
 
 	ApplyCamera();
-	chart->SetEnemyRef(enemy);
+	//chart->SetEnemyRef(enemy);
 	chart->SetPlayerRef(player);
 	//横方向の正方形グリッド表示
 	WireShapeSpawner* spaen = Game::GetInstance()->AddObject<WireShapeSpawner>();
@@ -150,6 +150,52 @@ void Stage1Scene::Update()
 	//	SendResult();
 	//	return;
 	//}
+
+	if (Input::GetKeyTrigger(VK_ESCAPE))
+	{
+		m_OpenMenu = true;
+	}
+	if (m_OpenMenu)
+	{
+		Texture2D* ui = Game::GetInstance()->AddObject<Texture2D>();
+		ui->SetTexture("assets/UI/retlay.png");	//まだ画像ないよ12/14
+		ui->SetPosition(-50.0f, 150.0f, 0.0f);
+		ui->SetScale(100.0f, 100.0f, 0.0f);
+		m_MySceneObjects.emplace_back(ui);
+
+		Texture2D* selectGo = Game::GetInstance()->AddObject<Texture2D>();
+		selectGo->SetTexture("assets/UI/titleGo.png");
+		selectGo->SetPosition(0.0f, 150.0f, 0.0f);
+		selectGo->SetScale(100.0f, 100.0f, 0.0f);
+		m_MySceneObjects.emplace_back(selectGo);
+
+		Texture2D* go = Game::GetInstance()->AddObject<Texture2D>();
+		go->SetTexture("assets/UI/go.png");
+		go->SetPosition(50.0f, 150.0f, 0.0f);
+		go->SetScale(100.0f, 100.0f, 0.0f);
+		m_MySceneObjects.emplace_back(go);
+
+		if (Input::GetKeyTrigger(VK_K))
+		{
+			switch (nowNumber)
+			{
+			case 0: Game::GetInstance()->ChangeScene(STAGE1); break;
+			case 1: Game::GetInstance()->ChangeScene(SELECT); break;
+			case 2: m_OpenMenu = false; break;
+			}
+		}
+
+		if (Input::GetKeyTrigger(VK_S))
+		{
+			//nowNumberをマイナス
+			nowNumber = (nowNumber - 1 + kCount) % kCount;
+		}
+		if (Input::GetKeyTrigger(VK_F))
+		{
+			//nowNumberをプラス
+			nowNumber = (nowNumber + 1) % kCount;
+		}
+	}
 
 	if (!m_Chart)return;
 

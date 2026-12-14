@@ -22,6 +22,20 @@ Game::~Game()
 	DeleteAllObject();
 }
 
+void Game::SetPaused(bool on)
+{
+	if (m_Paused == on) return;
+	if (on) { m_PauseStartClock = std::chrono::steady_clock::now(); m_PauseIndex = 2; }
+	const auto paused = std::chrono::steady_clock::now() - m_PauseStartClock;
+	m_Paused = on;
+	for (auto& o : m_Objects)
+		if(auto chart = dynamic_cast<ChartObject*>(o.get()))
+		{
+			if (on) chart->PauseMusic();
+			else chart->ResumeMusic(paused);
+		}
+}
+
 // 初期化
 void Game::Init()
 {
@@ -66,51 +80,40 @@ void Game::Update()
 	//FPS表示の切替
 	if (Input::GetKeyTrigger(FpsMeter::kToggleKey)) m_Instance->m_Fps.Toggle();
 
-	//ポーズ切替
-	if (Input::GetKeyTrigger(VK_TAB) && dynamic_cast<Stage1Scene*>(m_Instance->m_Scene))
+	//ポーズ
+	if (Input::GetKeyTrigger(VK_ESCAPE) && dynamic_cast<Stage1Scene*>(m_Instance->m_Scene))
 	{
-		m_Instance->m_Paused = !m_Instance->m_Paused;
-
-		if (m_Instance->m_Paused)
-		{
-			//ポーズ開始時刻を記録
-			m_Instance->m_PauseStartClock = std::chrono::steady_clock::now();
-			//ポーズ中にループ音が鳴り続けないように止める
-			for (auto& o : m_Instance->m_Objects)
-			{
-				if (auto chart = dynamic_cast<ChartObject*>(o.get()))
-					chart->StopLongSounds();
-			}
-		}
-		else
-		{
-			//ポーズしていた分譜面の内部時計を進めてずれ解消
-			auto pauseDuration = std::chrono::steady_clock::now() - m_Instance->m_PauseStartClock;
-			for (auto& o : m_Instance->m_Objects)
-			{
-				if (auto chart = dynamic_cast<ChartObject*>(o.get()))
-				{
-					chart->AddPauseOffset(pauseDuration);
-				}
-			}
-		}
+		m_Instance->SetPaused(!m_Instance->m_Paused);
 	}
+
 	//カメラ更新
 	m_Instance->m_Camera.Update();
 
 	if (m_Instance->m_Paused)
 	{
-		//ポーズ中にRでリトライ
-		if (Input::GetKeyTrigger(VK_R) && dynamic_cast<Stage1Scene*>(m_Instance->m_Scene))
+		constexpr int kCount = 3;
+		int& idx = m_Instance->m_PauseIndex;
+		if (Input::GetKeyTrigger(VK_S)) idx = (idx - 1 + kCount) % kCount;
+		if (Input::GetKeyTrigger(VK_F)) idx = (idx + 1) % kCount;
+
+		if (Input::GetKeyTrigger(VK_K) || Input::GetKeyTrigger(VK_RETURN))
+		{
+			switch (idx)
+			{
+			case 0: m_Instance->m_Paused = false; m_Instance->ChangeScene(STAGE1); return;
+			case 1: m_Instance->m_Paused = false; m_Instance->ChangeScene(SELECT); return;
+			case 2: m_Instance->SetPaused(false); break;	//つづける
+			}
+		}
+		else if (Input::GetKeyTrigger(VK_R))
 		{
 			m_Instance->m_Paused = false;
 			m_Instance->ChangeScene(STAGE1);
-		}
-		else
-		{
 			return;
 		}
+		if (m_Instance->m_Paused) return;
 	}
+
 	if (Input::GetKeyTrigger(VK_R) && dynamic_cast<ResultScene*>(m_Instance->m_Scene))
 	{
 		m_Instance->ChangeScene(STAGE1);

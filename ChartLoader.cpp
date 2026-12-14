@@ -175,6 +175,19 @@ namespace ChartLoader
 			}
 		}
 
+		//キー音
+		if (root.Has("keys") && root["keys"].IsArray())
+		{
+			for (const auto& k : root["keys"].arrayValue)
+			{
+				KeyEvent e;
+				e.time = k["time"].AsFloat(0.0f);
+				e.tonic = ((k["tonic"].AsInt(0) % 12) + 12) % 12;
+				e.minor = (k["mode"].AsString("major") == "minor");
+				result.keys.push_back(e);
+			}
+		}
+
 		//レーンの動き("lanes")
 		if (root.Has("lanes") && root["lanes"].IsArray())
 		{

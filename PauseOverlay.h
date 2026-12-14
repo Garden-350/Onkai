@@ -14,7 +14,7 @@ public:
 	Camera::Layer GetLayer() const override { return Camera::Layer::Playfield; }
 private:
 	ScreenFade m_Fade;
-	Texture2D m_TextRetry;
-	Texture2D m_TextGo;
+	static constexpr int kCount = 3;
+	Texture2D m_Items[kCount];
 };
 

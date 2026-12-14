@@ -52,7 +52,7 @@ private:
 	std::chrono::steady_clock::time_point m_LastUpdateClock;
 
 	inline static Vector3 s_LogoRotation = Vector3(0.0f, 0.0f, 0.0f);
-	inline static Vector3 s_LogoPosition = Vector3(0.0f, 0.0f, 0.0f);
+	inline static Vector3 s_LogoPosition = Vector3(-1100.0f, 0.0f, 0.0f);
 	inline static Vector3 s_LogoAxis = Vector3(0.0f, 0.0f, 0.0f);
 	inline static float s_LogoScale = 1.0f;
 };

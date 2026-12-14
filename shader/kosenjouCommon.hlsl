@@ -55,13 +55,22 @@ float GroundHeightAt(float x, float z)
         + 14.0f * cos(ax * 0.0045f) * sin(z * 0.0032f + 0.6f)
         + 6.0f * cos(ax * 0.012f + z * 0.009f)
         + 0.012f * max(0.0f, z - 600.0f)
-        + 70.0f * exp(-(x * x + (z - 120.0f) * (z - 120.0f)) / (2.0f * 260.0f * 260.0f)); // 丘（12/7：Kosenjou.h の kHillX = 0・kHillZ = 120・kHillHeight = 70・kHillRadius = 260 と同じ）
+        + 70.0f * exp(-(x * x + (z - 120.0f) * (z - 120.0f)) / (2.0f * 260.0f * 260.0f)); // 丘：Kosenjou.h の kHillX = 0・kHillZ = 120・kHillHeight = 70・kHillRadius = 260 と同じ）
 }
 
-// 花と草の場所（12/1：花の頂点シェーダーと、影の絵を描く頂点シェーダーで同じ動きにするため、ここにまとめた）
+// 花と草の場所：花の頂点シェーダーと、影の絵を描く頂点シェーダーで同じ動きにするため、ここにまとめた）
 //   NORMAL   ：根元の場所
 //   TEXCOORD ：x = 0 茎・草 / 1 花びら、y = 茎の高さ
 //   COLOR.a  ：咲く順番（0 = 早い、1 = 遅い）
+float FlowerSeed(VS_IN input)
+{
+    if (input.tex.x < 0.5f)
+        return input.col.a;
+    float h = frac(sin(dot(input.nrm.xz, float2(12.9898f, 78.233f))) + 43758.5453f);
+    return lerp(0.25f, 1.0f, h);
+}
+
+
 float3 FlowerPos(VS_IN input)
 {
     float3 base = input.nrm.xyz;

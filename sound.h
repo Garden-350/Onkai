@@ -25,6 +25,8 @@ typedef enum
 	SOUND_MIRROR_BREAK_SMALL,
 	SOUND_MIRROR_BREAK_BIG,
 	SOUND_NOISE,
+	SOUND_NATURE,
+	SOUND_NATURE_2,
 
 	SOUND_LABEL_BGM001,
 	SOUND_LABEL_BGM002,
@@ -66,6 +68,8 @@ private:
 		{"assets/se/Break_small.wav",false},
 		{"assets/se/Break.wav",false},
 		{"assets/se/noise.wav",true},
+		{"assets/bgm/nature.mp3",true},
+		{"assets/bgm/nature_2_loop.wav", true},
 
 		{"assets/bgm/mirror.wav", true},
 		{"assets/bgm/maou_bgm_piano39.wav", true},

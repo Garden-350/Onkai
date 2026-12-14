@@ -4,6 +4,7 @@
 #include "CameraTrack.h"
 #include "Gimmick.h"
 #include "LaneShow.h"
+#include "KeySound.h"
 #include <string>
 #include <vector>
 
@@ -27,6 +28,7 @@ struct ChartLoadResult
 	std::vector<CameraKey> cameraKeys;
 	std::vector<GimmickEvent> gimmicks;
 	std::vector<LaneShow::Lane> lanes;	//レーンの動き。なければ空
+	std::vector<KeyEvent> keys;	//曲の調
 };
 
 // ============================================================

@@ -40,6 +40,7 @@
 #include "LaneTrack.h"
 #include "CameraTrack.h"
 #include "LaneStrips.h"
+#include "KeySound.h"
 
 class Player;
 class Enemy;
@@ -230,6 +231,8 @@ public:
 
 	void DrawLaneGuideLines(Camera* cam);
 	void AddPauseOffset(std::chrono::steady_clock::duration offset);
+	void PauseMusic();	//ポーズ
+	void ResumeMusic(std::chrono::steady_clock::duration paused);
 	void StopLongSounds();					// ポーズ時に Game から呼ぶ
 	void SetStartDelay(float seconds) { m_StartDelay = seconds; }	//曲名の表示が終わるまで譜面の時計を止めておく秒数
 	void SetPlayFrom(float sec);	//テストプレイ時に何秒から始めるか
@@ -242,7 +245,6 @@ private:
 	// ===================
 	// TAPノーツ本体の3Dモデル・エフェクト一式
 	// ===================
-
 	ClosingRingGuide m_ClosingRingGuide;	// 判定円の外枠が閉じるやつ
 	HitPillarEffect m_HitPillar;			//判定時に判定円から伸びる光の柱
 	JudgeLineGuide m_JudgeGuide;			//ストライクライン・判定パッド・レーンのトラック・拍の線
@@ -280,6 +282,7 @@ private:
 	std::chrono::steady_clock::time_point m_LastUpdateClock;
 	std::vector<LongBeamRibbon::Point> m_LongPoints; //帯の点（毎フレーム作り直す）
 	std::vector<LaneShow::Lane> m_Lanes;	//譜面の"lanes"
+	std::vector<KeyEvent> keys;	//キー音。いつから何調か。なければ何も鳴らさない
 	std::vector<ChartJudgeCircle> m_BaseCircles;	//ずらす前の判定円（増やしたレーンの場所に使う）
 	std::string m_AudioFile;
 
@@ -372,7 +375,9 @@ private:
 
 	// ── 再生時間管理（BGM同期はスコープ外。経過時間ベースで進める）──
 	std::chrono::steady_clock::time_point m_StartClock;
+	KeySound m_KeySound;	//キー音
 	bool m_Started = false;
+	bool m_isBattle = false;	//バトルのもろもろを消すかどうか
 	bool m_AudioStarted = false;	//音楽再生をスタートしたか
 	float m_MusicTime = 0.0f;		// 現在の楽曲内時刻（カウントイン中は負の値）
 	float m_Bpm = 120.0f;			// メタデータから読み込むBPM

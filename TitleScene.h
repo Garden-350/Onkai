@@ -5,6 +5,7 @@
 #include "TitleLake.h"
 #include "GrandPiano.h"	//丘の上のピアノ
 #include "PetalStorm.h"
+#include "SunBeams.h"
 
 class Texture2D;
 class TitleLake;
@@ -46,7 +47,7 @@ private:
 	bool m_NoteDown[128] = {};				//今押している鍵盤
 	void PlayPose(DirectX::SimpleMath::Vector3& eye, DirectX::SimpleMath::Vector3& target) const;	//弾く人の目の場所と見る先
 
-	//SunBeams* m_Beams = nullptr;			//朝日の光の筋
+	SunBeams* m_Beams = nullptr;			//朝日の光の筋
 	PetalStorm* m_Petals = nullptr;		//Enter（スタート）の花吹雪
 	TextSprite* m_MenuStart = nullptr;		//メニュー「スタート」
 	TextSprite* m_MenuLicense = nullptr;	//メニュー「ライセンス」

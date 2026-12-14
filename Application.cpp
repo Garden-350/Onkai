@@ -221,7 +221,7 @@ LRESULT CALLBACK Application::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
     case WM_KEYDOWN: //キー入力があったメッセージ
         if (LOWORD(wParam) == VK_ESCAPE)
         { //入力されたキーがESCAPEなら
-            PostMessage(hWnd, WM_CLOSE, wParam, lParam);//「WM_CLOSE」を送る
+            //PostMessage(hWnd, WM_CLOSE, wParam, lParam);//「WM_CLOSE」を送る
         }
 
         else if (LOWORD(wParam) == VK_F11)

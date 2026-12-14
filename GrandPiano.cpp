@@ -237,11 +237,13 @@ void GrandPiano::Build()
 	Box(ebony, Vector3(-0.06f, 0.32f, -0.05f), Vector3(0.03f, 0.50f, 0.03f));
 	Box(ebony, Vector3(0.0f, 0.08f, -0.04f), Vector3(0.22f, 0.05f, 0.08f));
 	for (float x : { -0.06f, 0.0f, 0.06f }) Box(gold, Vector3(x, 0.075f, 0.02f), Vector3(0.03f, 0.012f, 0.07f));	//ペダル
-	//ふた棒：ふたの下の面まで
+	//ふた棒：ふたの下の面まで（ふたは回ると内側へ寄るので、「ふたのどこを支えるか」から場所を決める）
 	{
-		const float x = -0.40f, z = -0.90f;
-		const float yTop = kHingeY + (kHalfW - x) * std::tan(lidAngle * kPi / 180.0f);
-		Cyl(ebony, Vector3(x, kRimTop, z), 0.008f, yTop - kRimTop - 0.012f, 1.0f, 8);	//ふたの板に少し届かない長さ（つき抜けないように）
+		const float a = lidAngle * kPi / 180.0f;
+		const float d = 1.0f;	//ちょうつがいから、ふたにそって何 m の所を支えるか（ふたの幅はここで約 1.17）
+		const float x = kHalfW - d * std::cos(a), z = -0.90f;
+		const float yTop = kHingeY + d * std::sin(a);
+		Cyl(ebony, Vector3(x, 0.80f, z), 0.008f, yTop - 0.80f - 0.012f, 1.0f, 8);	//フレームの上から、ふたの裏まで
 	}
 	//椅子
 	Box(ebony, Vector3(0.0f, 0.50f, 0.62f), Vector3(0.60f, 0.08f, 0.36f));
